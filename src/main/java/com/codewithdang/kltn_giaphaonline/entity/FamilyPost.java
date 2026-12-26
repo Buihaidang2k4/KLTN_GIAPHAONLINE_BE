@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.FamilyPostStatus;
-import com.codewithdang.kltn_giaphaonline.enums.FamilyPostType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -11,52 +9,50 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "family_posts")
+@Table(name = "family_posts", indexes = {
+        @Index(name = "idx_post_family", columnList = "family_id"),
+        @Index(name = "idx_post_category", columnList = "category_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class FamilyPost {
+public class FamilyPost extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "family_post_id")
     Long familyPostId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "family_id")
-    Family family;
+    @Column(name = "family_id")
+    Long familyId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id")
-    FamilyPostCategory category;
+    @Column(name = "category_id")
+    Long categoryId;
 
     @Column(name = "title", length = 255, nullable = false)
     String title;
 
-    @Lob
-    @Column(name = "content")
+    // TEXT, không dùng @Lob: trên PostgreSQL @Lob String thành large object, không tìm kiếm hay đọc ngoài transaction được
+    @Column(name = "content", columnDefinition = "TEXT")
     String content;
 
     @Column(name = "thumbnail_path", length = 500)
     String thumbnailPath;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "post_type", length = 20)
-    FamilyPostType postType;
+    Integer postType;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
-    FamilyPostStatus status;
+    Integer status;
 
     @Column(name = "published_at")
     Instant publishedAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by_account_id", nullable = false)
-    Account createdByAccount;
+    @Column(name = "created_by_account_id", nullable = false)
+    Long createdByAccountId;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
@@ -68,4 +64,9 @@ public class FamilyPost {
 
     @Column(name = "deleted_at")
     Instant deletedAt;
+
+    @Override
+    protected Boolean lifecycleActive() {
+        return deletedAt == null;
+    }
 }

@@ -3,7 +3,7 @@ package com.codewithdang.kltn_giaphaonline.config.aspect;
 import com.codewithdang.kltn_giaphaonline.config.annotation.OperatorAction;
 import com.codewithdang.kltn_giaphaonline.dto.request.CreateAuditLogReq;
 import com.codewithdang.kltn_giaphaonline.entity.Account;
-import com.codewithdang.kltn_giaphaonline.service.audit_log.AuditLogService;
+import com.codewithdang.kltn_giaphaonline.service.auditlog.AuditLogService;
 import com.codewithdang.kltn_giaphaonline.utils.SecurityUtils;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,7 +33,12 @@ public class AuditLogAspect {
 
     AuditLogService auditLogService;
     SecurityUtils securityUtils;
+    AuditLogSanitizer sanitizer;
 
+    /**
+     * Ghi nhật ký cho mọi API gắn {@code @OperatorAction}: người gọi, địa chỉ IP, tham số đã che dữ liệu nhạy cảm,
+     * kết quả và thời gian chạy. Ghi cả khi hàm ném lỗi.
+     */
     @Around("@annotation(operatorAction)")
     public Object logOperatorAction(ProceedingJoinPoint joinPoint, OperatorAction operatorAction) throws Throwable {
         long startTime = System.currentTimeMillis();
@@ -63,11 +68,12 @@ public class AuditLogAspect {
         Method method = signature.getMethod();
         Class<?> targetClass = joinPoint.getTarget().getClass();
 
-        String actionName = operatorAction.value().name() + "_" + method.getName().toUpperCase();
+        String actionName = operatorAction.value() + "_" + method.getName().toUpperCase();
         String entityType = resolveEntityType(targetClass);
 
         // Trích xuất parameters từ request args
-        Map<String, Object> paramMap = extractParams(signature.getParameterNames(), joinPoint.getArgs());
+        Map<String, Object> paramMap = sanitizer.sanitize(signature.getParameterNames(), joinPoint.getArgs());
+        uri = maskSensitiveSegments(uri, signature.getParameterNames(), joinPoint.getArgs());
         Long familyId = extractFamilyId(paramMap);
         String entityId = extractEntityId(paramMap);
 
@@ -120,22 +126,15 @@ public class AuditLogAspect {
         return className.replace("Controller", "").toUpperCase();
     }
 
-    private Map<String, Object> extractParams(String[] paramNames, Object[] args) {
-        Map<String, Object> map = new HashMap<>();
-        if (paramNames == null || args == null) return map;
-
+    /** Token/OTP nằm ngay trên đường dẫn cũng phải được che. */
+    private String maskSensitiveSegments(String uri, String[] paramNames, Object[] args) {
+        if (paramNames == null || args == null) return uri;
         for (int i = 0; i < paramNames.length; i++) {
-            if (args[i] != null) {
-                String paramName = paramNames[i];
-                // Lược bỏ HttpServletRequest / Response / MultipartFile để tránh serialize lỗi
-                if (!paramName.toLowerCase().contains("request") &&
-                    !paramName.toLowerCase().contains("response") &&
-                    !paramName.toLowerCase().contains("file")) {
-                    map.put(paramName, args[i]);
-                }
+            if (args[i] instanceof String value && !value.isBlank() && sanitizer.isSensitive(paramNames[i])) {
+                uri = uri.replace(value, AuditLogSanitizer.MASK);
             }
         }
-        return map;
+        return uri;
     }
 
     private Long extractFamilyId(Map<String, Object> params) {

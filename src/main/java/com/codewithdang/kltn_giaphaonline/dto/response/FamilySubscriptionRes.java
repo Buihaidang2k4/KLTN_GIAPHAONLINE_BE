@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.SubscriptionStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

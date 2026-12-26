@@ -23,6 +23,6 @@ public class EmailFamilyEventReminderHandler extends AbstractEmailHandler<EmailF
         context.setVariable("eventUrl", email.getEventUrl());
         context.setVariable("isToday", email.isToday());
 
-        sendHtml(email.getToEmail(), email.getSubject(), "email/family-event-reminder", context);
+        sendHtml(email, "email/family-event-reminder", context);
     }
 }

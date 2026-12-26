@@ -1,6 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.FamilyMemberStatus;
+import com.codewithdang.kltn_giaphaonline.constants.StatusConstants;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -10,35 +10,33 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "family_members")
+@Table(name = "family_members",
+        uniqueConstraints = @UniqueConstraint(name = "uk_family_member", columnNames = {"family_id", "account_id"}),
+        indexes = @Index(name = "idx_family_member_account", columnList = "account_id"))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class FamilyMember {
+public class FamilyMember extends BaseEntity {
 
-    @EmbeddedId
-    FamilyMemberId id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    Long id;
 
-    @MapsId("familyId")
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "family_id", nullable = false)
-    Family family;
+    @Column(name = "family_id", nullable = false)
+    Long familyId;
 
-    @MapsId("accountId")
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "account_id", nullable = false)
-    Account account;
+    @Column(name = "account_id", nullable = false)
+    Long accountId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "role_name")
-    Role role;
+    @Column(name = "role_name")
+    String roleName;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    FamilyMemberStatus status;
+    Integer status;
 
     @Column(name = "joined_at")
     Instant joinedAt;
@@ -53,4 +51,9 @@ public class FamilyMember {
     @UpdateTimestamp
     @Column(name = "updated_at")
     Instant updatedAt;
+
+    @Override
+    protected Boolean lifecycleActive() {
+        return status == StatusConstants.FamilyMember.ACTIVE;
+    }
 }

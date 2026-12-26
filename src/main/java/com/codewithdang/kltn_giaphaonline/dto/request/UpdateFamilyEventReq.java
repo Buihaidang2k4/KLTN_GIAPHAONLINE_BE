@@ -1,9 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.dto.request;
 
-import com.codewithdang.kltn_giaphaonline.enums.CalendarType;
-import com.codewithdang.kltn_giaphaonline.enums.FamilyEventStatus;
-import com.codewithdang.kltn_giaphaonline.enums.ReminderEventType;
-import com.codewithdang.kltn_giaphaonline.enums.RepeatType;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -20,10 +18,13 @@ public class UpdateFamilyEventReq {
     Integer day;
     Integer month;
     Integer year;
-    CalendarType calendarType;
-    RepeatType repeatType;
-    ReminderEventType reminderType;
-    FamilyEventStatus status;
+    @Min(1) @Max(2)
+    Integer calendarType;
+    @Min(1) @Max(3)
+    Integer repeatType;
+    @Min(1) @Max(5)
+    Integer reminderType;
+    Integer status;
     String locationMapUrl;
     String location;
     String note;

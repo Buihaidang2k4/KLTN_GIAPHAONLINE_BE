@@ -1,6 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.dto.request;
 
-import com.codewithdang.kltn_giaphaonline.enums.ArticleContentFormat;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -13,7 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class ArticleReq {
-    @NotBlank(message = "Tiêu đề không được để trống")
+    @NotBlank(message = "{validation.title.required}")
     String title;
 
     String summary;
@@ -22,8 +23,9 @@ public class ArticleReq {
     String metaTitle;
     String metaDescription;
 
-    @NotNull(message = "Định dạng nội dung không được để trống")
-    ArticleContentFormat contentFormat;
+    @NotNull(message = "{validation.article.contentFormat.required}")
+    @Min(1) @Max(2)
+    Integer contentFormat;
 
     Long articleCategoryId;
     MultipartFile thumbnail;

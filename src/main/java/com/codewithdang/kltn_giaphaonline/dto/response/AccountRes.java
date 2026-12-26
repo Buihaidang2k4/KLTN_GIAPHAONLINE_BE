@@ -15,7 +15,7 @@ public class AccountRes {
     String fullName;
     String avatarPath;
     String avatarUrl;
-    String accountStatus;
+    Integer accountStatus;
     String lockReason;
     LocalDateTime lockedAt;
     LocalDateTime createdAt;

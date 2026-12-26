@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.AchievementType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -11,30 +10,30 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "family_achievements")
+@Table(name = "family_achievements", indexes = {
+        @Index(name = "idx_achievement_family", columnList = "family_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class FamilyAchievement {
+public class FamilyAchievement extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "achievement_id")
     Long achievementId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "family_id", nullable = false)
-    Family family;
+    @Column(name = "family_id", nullable = false)
+    Long familyId;
 
     @Column(name = "person_name", nullable = false, length = 255)
     String personName;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "achievement_type", length = 20)
-    AchievementType achievementType;
+    Integer achievementType;
 
     @Column(name = "name", nullable = false, length = 255)
     String name;

@@ -15,39 +15,41 @@ import java.math.BigDecimal;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class SubscriptionPlanReq {
 
-    @NotNull(message = "Tên gói không được để trống")
+    @NotNull(message = "{validation.plan.name.required}")
     String namePlan;
 
-    @NotBlank(message = "Mã gói không được để trống")
-    @Size(max = 50, message = "Mã gói không được vượt quá 50 ký tự")
+    @NotBlank(message = "{validation.plan.code.required}")
+    @Size(max = 50, message = "{validation.plan.code.tooLong}")
     String code;
 
-    @Size(max = 500, message = "Mô tả không được vượt quá 500 ký tự")
+    @Size(max = 500, message = "{validation.description.tooLong}")
     String description;
 
-    @NotNull(message = "Giá gói không được để trống")
-    @DecimalMin(value = "0.00", message = "Giá gói không được âm")
+    @NotNull(message = "{validation.plan.price.required}")
+    @DecimalMin(value = "0.00", message = "{validation.plan.price.min}")
     BigDecimal price;
 
-    @NotBlank(message = "Đơn vị tiền tệ không được để trống")
-    @Size(min = 3, max = 3, message = "Currency phải có 3 ký tự, ví dụ VND")
+    @NotBlank(message = "{validation.plan.currency.required}")
+    @Size(min = 3, max = 3, message = "{validation.plan.currency.length}")
     String currency;
 
-    @NotNull(message = "Số thành viên tối đa không được để trống")
-    @Min(value = 1, message = "Số thành viên tối đa phải lớn hơn 0")
+    @NotNull(message = "{validation.plan.maxMembers.required}")
+    @Min(value = 1, message = "{validation.plan.maxMembers.min}")
     Integer maxPerson;
 
-    @NotNull(message = "Số thành viên quản lí tối đa không được để trống")
-    @Min(value = 1, message = "Số thành viên quản lí tối đa phải lớn hơn 0")
+    @NotNull(message = "{validation.plan.maxAdmins.required}")
+    @Min(value = 1, message = "{validation.plan.maxAdmins.min}")
     Integer maxAdmin;
 
-    @NotNull(message = "Dung lượng tối đa không được để trống")
-    @Min(value = 0, message = "Dung lượng không được âm")
+    @NotNull(message = "{validation.plan.maxStorage.required}")
+    @Min(value = 0, message = "{validation.plan.maxStorage.min}")
     Integer maxStorageMb;
 
-    @NotNull(message = "Thời hạn gói không được để trống")
-    @Min(value = 0, message = "Thời hạn không được âm")
+    @NotNull(message = "{validation.plan.duration.required}")
+    @Min(value = 0, message = "{validation.plan.duration.min}")
     Integer durationMonth;
 
-    Boolean isActive;
+    @Min(value = 0, message = "{validation.activeFlag.range}")
+    @jakarta.validation.constraints.Max(value = 1, message = "{validation.activeFlag.range}")
+    Integer isActive;
 }

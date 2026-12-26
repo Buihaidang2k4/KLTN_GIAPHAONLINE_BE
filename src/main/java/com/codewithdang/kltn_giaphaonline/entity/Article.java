@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.ArticleContentFormat;
-import com.codewithdang.kltn_giaphaonline.enums.ArticleStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -16,6 +14,7 @@ import java.time.Instant;
                 @Index(name = "idx_article_slug", columnList = "slug"),
                 @Index(name = "idx_article_status", columnList = "status"),
                 @Index(name = "idx_article_published_at", columnList = "published_at"),
+                @Index(name = "idx_article_category", columnList = "article_category_id")
         }
 )
 @Getter
@@ -24,7 +23,7 @@ import java.time.Instant;
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class Article {
+public class Article extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -61,13 +60,11 @@ public class Article {
     @Column(name = "meta_description", length = 500)
     String metaDescription;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "content_format", nullable = false, length = 20)
-    ArticleContentFormat contentFormat;
+    Integer contentFormat;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
-    ArticleStatus status;
+    Integer status;
 
     @Column(name = "published_at")
     Instant publishedAt;
@@ -83,11 +80,14 @@ public class Article {
     @Column(name = "deleted_at")
     Instant deletedAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "article_category_id")
-    ArticleCategory articleCategory;
+    @Column(name = "article_category_id")
+    Long articleCategoryId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by_account_id")
-    Account createdByAccount;
+    @Column(name = "created_by_account_id")
+    Long createdByAccountId;
+
+    @Override
+    protected Boolean lifecycleActive() {
+        return deletedAt == null;
+    }
 }

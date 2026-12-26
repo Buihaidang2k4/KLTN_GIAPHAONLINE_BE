@@ -1,6 +1,6 @@
 <div>
-    <h2>Email Verification</h2>
-    <p>Your OTP code:</p>
+    <h2 th:text="#{email.otp.heading}"></h2>
+    <p th:text="#{email.otp.codeLabel}"></p>
     <h1 th:text="${otp}"></h1>
-    <p>This code expires in 5 minutes.</p>
+    <p th:text="#{email.otp.expiry}"></p>
 </div>

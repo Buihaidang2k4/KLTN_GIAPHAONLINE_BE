@@ -4,25 +4,27 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+/** Vai trò hệ thống được gán cho tài khoản. */
 @Entity
-@Table(name = "account_roles")
+@Table(name = "account_roles",
+        uniqueConstraints = @UniqueConstraint(name = "uk_account_role", columnNames = {"account_id", "role_name"}),
+        indexes = @Index(name = "idx_account_role_role", columnList = "role_name"))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class AccountRole {
-    @EmbeddedId
-    AccountRoleId id;
+public class AccountRole extends BaseEntity {
 
-    @MapsId("accountId")
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "account_id",nullable = false)
-    Account account;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    Long id;
 
-    @MapsId("roleName")
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "role_name",nullable = false)
-    Role role;
+    @Column(name = "account_id", nullable = false)
+    Long accountId;
+
+    @Column(name = "role_name", nullable = false)
+    String roleName;
 }

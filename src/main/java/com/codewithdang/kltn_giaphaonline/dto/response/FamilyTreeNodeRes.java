@@ -28,8 +28,17 @@ public class FamilyTreeNodeRes {
     LocalDate birthDate;
     LocalDate deathDate;
     String biography;
-    String lifeStatus;
+    Integer lifeStatus;
     String originPlace;
     String placeOfResidence;
     Boolean isInFamily;
+    Long birthOrder;
+    Integer childType;
+    Boolean hasGrave;
+    LocalDate memorialDate;
+    List<Partner> relations;
+
+    /** Một mối vợ chồng của người này. */
+    public record Partner(Long partnerId, Integer relationType) {
+    }
 }

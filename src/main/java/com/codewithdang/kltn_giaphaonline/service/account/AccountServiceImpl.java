@@ -1,22 +1,31 @@
 package com.codewithdang.kltn_giaphaonline.service.account;
 
+import com.codewithdang.kltn_giaphaonline.constants.StatusConstants;
+import com.codewithdang.kltn_giaphaonline.constants.TypeConstants;
+import com.codewithdang.kltn_giaphaonline.utils.SecurityUtils;
+import com.codewithdang.kltn_giaphaonline.constants.PermissionConstants;
+import com.codewithdang.kltn_giaphaonline.utils.ValidateUtils;
+import com.codewithdang.kltn_giaphaonline.dto.response.RoleDTO;
+import com.codewithdang.kltn_giaphaonline.constants.RoleConstants;
+import com.codewithdang.kltn_giaphaonline.service.assembler.AccountViewAssembler;
+import com.codewithdang.kltn_giaphaonline.service.cleanup.FamilyDataCleaner;
+import com.codewithdang.kltn_giaphaonline.repository.PasswordResetTokenRepo;
+import com.codewithdang.kltn_giaphaonline.repository.FeedbackRepo;
+import com.codewithdang.kltn_giaphaonline.utils.TransactionUtils;
 import com.codewithdang.kltn_giaphaonline.dto.request.*;
 import com.codewithdang.kltn_giaphaonline.dto.response.AccountDetailsRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.AccountRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.PageResponse;
 import com.codewithdang.kltn_giaphaonline.entity.Account;
 import com.codewithdang.kltn_giaphaonline.entity.AccountRole;
-import com.codewithdang.kltn_giaphaonline.entity.AccountRoleId;
 import com.codewithdang.kltn_giaphaonline.entity.Role;
-import com.codewithdang.kltn_giaphaonline.enums.AccountStatus;
-import com.codewithdang.kltn_giaphaonline.enums.RoleScopeType;
 import com.codewithdang.kltn_giaphaonline.exception.AppException;
 import com.codewithdang.kltn_giaphaonline.exception.ErrorCode;
 import com.codewithdang.kltn_giaphaonline.mapper.AccountMapper;
 import com.codewithdang.kltn_giaphaonline.mapper.PageMapper;
-import com.codewithdang.kltn_giaphaonline.repo.*;
+import com.codewithdang.kltn_giaphaonline.repository.*;
 import com.codewithdang.kltn_giaphaonline.service.family.FamilyService;
-import com.codewithdang.kltn_giaphaonline.service.minio_media.MinioService;
+import com.codewithdang.kltn_giaphaonline.service.storage.MinioService;
 import com.codewithdang.kltn_giaphaonline.service.role.RoleService;
 import com.codewithdang.kltn_giaphaonline.utils.ConstantUtils;
 import jakarta.persistence.criteria.Predicate;
@@ -28,7 +37,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,7 +45,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 
 @Slf4j
@@ -45,6 +52,11 @@ import java.util.List;
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class AccountServiceImpl implements AccountService {
+    AccountViewAssembler accountViews;
+    FamilyDataCleaner familyDataCleaner;
+    SecurityUtils securityUtils;
+    PasswordResetTokenRepo passwordResetTokenRepo;
+    FeedbackRepo feedbackRepo;
     AccountRepo accountRepo;
     RoleRepo roleRepo;
     AccountMapper accountMapper;
@@ -62,11 +74,11 @@ public class AccountServiceImpl implements AccountService {
     NotificationRepo notificationRepo;
     com.codewithdang.kltn_giaphaonline.service.session.SessionService sessionService;
 
-
     @Override
     @Transactional
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public AccountRes createAccount(CreateAccountReq req) {
+    public AccountRes createAccount(CreateAccountReq req, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+
         if (accountRepo.existsByEmail(req.email()))
             throw new AppException(ErrorCode.ACCOUNT_EXISTED);
 
@@ -75,12 +87,15 @@ public class AccountServiceImpl implements AccountService {
 
         Account account = accountMapper.toEntity(req);
         account.setPasswordHash(passwordEncoder.encode(req.password()));
-        account.setAccountStatus(AccountStatus.ACTIVE);
+        account.setAccountStatus(StatusConstants.Account.ACTIVE);
         accountRepo.save(account);
 
-        roleService.assignRoleToAccount(account, req.roleEnums());
+        // Tạo tài khoản chỉ nhận vai trò khởi tạo sẵn
+        RoleConstants.Seed role = RoleConstants.find(req.roleEnums())
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_EXISTED));
+        roleService.assignRoleToAccount(account, role.name());
 
-        if (req.roleEnums().getScopeType() == RoleScopeType.FAMILY) {
+        if (role.scope() == TypeConstants.RoleScopeType.FAMILY) {
             // tao dong ho
             familyService.createFamily(FamilyReq.builder()
                     .ownerAccountId(account.getAccountId())
@@ -88,12 +103,14 @@ public class AccountServiceImpl implements AccountService {
                     .build());
         }
 
-        return accountMapper.toRes(account);
+        return accountViews.toRes(account);
     }
 
     @Override
     @Transactional
     public void changePassword(Long accountId, ChangePasswordAccountReq req) {
+        ValidateUtils.checkSelf(securityUtils.getCurrentAccount().getAccountId(), accountId);
+
         Account account = accountRepo.findById(accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
 
@@ -101,7 +118,7 @@ public class AccountServiceImpl implements AccountService {
         if (!passwordEncoder.matches(req.oldPassword(), account.getPasswordHash()))
             throw new AppException(ErrorCode.PASSWORD_NOT_MATCH);
 
-        if (!req.newPassword().matches(req.confirmPassword()))
+        if (!req.newPassword().equals(req.confirmPassword()))
             throw new AppException(ErrorCode.PASSWORD_NOT_MATCH);
 
         account.setPasswordHash(passwordEncoder.encode(req.newPassword()));
@@ -114,7 +131,11 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public void updateAccount(Long accountId, UpdateAccountReq accountReq) {
+    public void updateAccount(Long accountId, UpdateAccountReq accountReq, List<RoleDTO> roles) {
+        if (!securityUtils.getCurrentAccount().getAccountId().equals(accountId)) {
+            ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+        }
+
         Account account = accountRepo.findById(accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
 
@@ -130,13 +151,14 @@ public class AccountServiceImpl implements AccountService {
     // lock , unlock
     @Override
     @Transactional
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public AccountRes updateAccountStatus(Long accountId, ChangeStatusLockReq req) {
+    public AccountRes updateAccountStatus(Long accountId, ChangeStatusLockReq req, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+
         Account account = accountRepo.findById(accountId)
                 .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
 
-        if (account.getAccountStatus().equals(AccountStatus.ACTIVE)
-                && req.accountStatus().equals(AccountStatus.LOCKED)
+        if (account.getAccountStatus().equals(StatusConstants.Account.ACTIVE)
+                && req.accountStatus().equals(StatusConstants.Account.LOCKED)
         ) {
             account.setAccountStatus(req.accountStatus());
             account.setLockReason(req.lockReason());
@@ -144,8 +166,8 @@ public class AccountServiceImpl implements AccountService {
             // Khi khóa tài khoản, lập tức đá văng người dùng ra khỏi tất cả các thiết bị
             sessionService.removeAllSessions(accountId);
 
-        } else if (account.getAccountStatus().equals(AccountStatus.LOCKED)
-                && req.accountStatus().equals(AccountStatus.ACTIVE)
+        } else if (account.getAccountStatus().equals(StatusConstants.Account.LOCKED)
+                && req.accountStatus().equals(StatusConstants.Account.ACTIVE)
         ) {
             account.setAccountStatus(req.accountStatus());
             account.setLockReason(null);
@@ -153,17 +175,18 @@ public class AccountServiceImpl implements AccountService {
         } else {
             throw new AppException(ErrorCode.ACCOUNT_CANNOT_UPDATE_STATUS);
         }
-        return accountMapper.toRes(account);
+        return accountViews.toRes(account);
     }
 
     @Override
     @Transactional
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public void softDeleteAccount(Long accountId) {
+    public void softDeleteAccount(Long accountId, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+
         Account account = accountRepo.findById(accountId).
                 orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
 
-        account.setAccountStatus(AccountStatus.DELETED);
+        account.setAccountStatus(StatusConstants.Account.DELETED);
         accountRepo.save(account);
     }
 
@@ -173,77 +196,68 @@ public class AccountServiceImpl implements AccountService {
      */
     @Override
     @Transactional
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public void hardDeleteAccount(Long accountId) {
+    public void hardDeleteAccount(Long accountId, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+
         Account account = accountRepo.findById(accountId).
                 orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
 
-        if (account.getAccountStatus() != AccountStatus.DELETED)
+        if (account.getAccountStatus() != StatusConstants.Account.DELETED)
             throw new AppException(ErrorCode.ACCOUNT_STATUS_IS_NOT_DELETE);
 
-        // delete verify token
-        verificationTokenRepo.deleteByAccount(account);
-        // delete audit log
-        auditLogRepo.deleteByActor(account);
-        // delete family_invitations
-        familyInvitationRepo.deleteByInvitedAccount(account);
-        familyInvitationRepo.deleteByInvitedByAccount(account);
-        // delete family member
-        familyMemberRepo.deleteByAccount(account);
-        // delete notification
-        notificationRepo.deleteByRecipient(account);
-        notificationRepo.deleteBySender(account);
-        // delete family
-        familyRepo.deleteByOwner(account);
-        // delete account
-        accountRoleRepo.deleteByAccount(account);
-        accountRepo.delete(account);
+        // Dữ liệu cá nhân của tài khoản (lịch sử thanh toán được giữ lại để đối soát)
+        verificationTokenRepo.deleteByAccountId(accountId);
+        passwordResetTokenRepo.deleteByAccountId(accountId);
+        auditLogRepo.deleteByActorAccountId(accountId);
+        familyInvitationRepo.deleteByAccount(accountId);
+        familyMemberRepo.deleteByAccountId(accountId);
+        notificationRepo.deleteByAccount(accountId);
+        feedbackRepo.deleteByAccountId(accountId);
+        accountRoleRepo.deleteByAccountId(accountId);
 
+        // Các dòng họ do tài khoản này sở hữu cùng toàn bộ dữ liệu bên trong
+        familyRepo.findAllByOwnerAccountId(accountId)
+                .forEach(family -> familyDataCleaner.deleteFamily(family.getFamilyId()));
+
+        accountRepo.delete(account);
+        sessionService.removeAllSessions(accountId);
         log.info("=== Hard Deleted Account Successfully | ID: {} ===", accountId);
     }
 
     @Override
     @Transactional
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public void addRole(Long accountId, String roleName) {
-        Account account = accountRepo.findById(accountId).orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
-        Role role = roleRepo.findById(roleName).orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_EXISTED));
+    public void addRole(Long accountId, String roleName, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ROLE_MANAGE), true);
 
-        if (accountRoleRepo.existsByRoleNameAndAccount_AccountId(roleName, accountId))
+        if (!accountRepo.existsById(accountId)) throw new AppException(ErrorCode.ACCOUNT_NOT_EXISTED);
+        if (!roleRepo.existsById(roleName)) throw new AppException(ErrorCode.ROLE_NOT_EXISTED);
+        if (accountRoleRepo.existsByRoleNameAndAccountId(roleName, accountId))
             throw new AppException(ErrorCode.ROLE_IS_ALREADY_IN_ACCOUNT);
 
-        AccountRoleId accountRoleId = AccountRoleId.builder()
+        accountRoleRepo.save(AccountRole.builder()
                 .accountId(accountId)
                 .roleName(roleName)
-                .build();
-
-        AccountRole accountRole = AccountRole.builder()
-                .id(accountRoleId)
-                .account(account)
-                .role(role)
-                .build();
-
-        accountRoleRepo.save(accountRole);
-        if (account.getAccountRoles() == null) {
-            account.setAccountRoles(new HashSet<>());
-        }
-        account.getAccountRoles().add(accountRole);
-        accountRepo.save(account);
+                .build());
     }
 
     @Override
     @Transactional
-    public void changeAvatar(Long accountId, MultipartFile avatarFile) {
+    public void changeAvatar(Long accountId, MultipartFile avatarFile, List<RoleDTO> roles) {
+        if (!securityUtils.getCurrentAccount().getAccountId().equals(accountId)) {
+            ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+        }
+
         Account account = accountRepo.findById(accountId).orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
 
         // Kiểm tra null an toàn trước khi check empty/blank
         String oldPath = account.getAvatarPath();
-        if (oldPath != null && !oldPath.isBlank()) {
-            minioService.deleteFile(oldPath);
-        }
 
-        // upload new file
+        // upload ảnh mới trước, ảnh cũ chỉ xoá khi đã lưu thành công
         String objectName = minioService.uploadImage(avatarFile, ConstantUtils.Avatar);
+        if (oldPath != null && !oldPath.isBlank()) {
+            TransactionUtils.afterCommit(() -> minioService.deleteFile(oldPath));
+        }
 
         // save object name
         account.setAvatarPath(objectName);
@@ -252,39 +266,42 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public void removeRole(Long accountId, String roleName) {
-        Account account = accountRepo.findById(accountId).orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
+    public void removeRole(Long accountId, String roleName, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ROLE_MANAGE), true);
 
-        AccountRole accountRole = accountRoleRepo.findByAccount_AccountIdAndRole_Name(accountId, roleName);
-        if (accountRole == null)
-            throw new AppException(ErrorCode.ROLE_NOT_ASSIGNED_TO_ACCOUNT);
-
+        if (!accountRepo.existsById(accountId)) throw new AppException(ErrorCode.ACCOUNT_NOT_EXISTED);
+        AccountRole accountRole = accountRoleRepo.findByAccountIdAndRoleName(accountId, roleName)
+                .orElseThrow(() -> new AppException(ErrorCode.ROLE_NOT_ASSIGNED_TO_ACCOUNT));
         accountRoleRepo.delete(accountRole);
-
-        if (account.getAccountRoles() != null)
-            account.getAccountRoles().remove(accountRole);
-
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<AccountRes> getAccounts(String keyword, String status, Pageable pageable) {
+    public PageResponse<AccountRes> getAccounts(String keyword, Integer status, Pageable pageable, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+
         Page<Account> accountPage = accountRepo.findAll(
                 makeQueryAccount(keyword, status), pageable);
 
-        return pageMapper.toPageResponse(accountPage, account -> {
-            AccountRes res = accountMapper.toRes(account);
-            if (account.getAvatarPath() != null && !account.getAvatarPath().isBlank()) {
-                res.setAvatarUrl(minioService.getPresignedUrl(account.getAvatarPath()));
+        List<Account> accounts = accountPage.getContent();
+        List<AccountRes> views = accountViews.toResList(accounts);
+        for (int i = 0; i < accounts.size(); i++) {
+            String avatarPath = accounts.get(i).getAvatarPath();
+            if (avatarPath != null && !avatarPath.isBlank()) {
+                views.get(i).setAvatarUrl(minioService.getPresignedUrl(avatarPath));
             }
-            return res;
-        });
+        }
+        return pageMapper.toPageResponse(accountPage, views);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public AccountRes getAccountById(Long accountId) {
+    public AccountRes getAccountById(Long accountId, List<RoleDTO> roles) {
+        if (!securityUtils.getCurrentAccount().getAccountId().equals(accountId)) {
+            ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_ACCOUNT_MANAGE), true);
+        }
+
         Account account = accountRepo.findById(accountId).
                 orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
 
@@ -292,7 +309,7 @@ public class AccountServiceImpl implements AccountService {
             account.setAvatarUrl(minioService.getPresignedUrl(account.getAvatarPath()));
         }
 
-        return accountMapper.toRes(account);
+        return accountViews.toRes(account);
     }
 
     @Override
@@ -303,11 +320,10 @@ public class AccountServiceImpl implements AccountService {
         Account account = accountRepo.findByEmail(username)
                 .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
 
-        return accountMapper.toDetailsRes(account);
+        return accountViews.toDetailsRes(account);
     }
 
-
-    private Specification<Account> makeQueryAccount(String keyword, String status) {
+    private Specification<Account> makeQueryAccount(String keyword, Integer status) {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
@@ -317,11 +333,12 @@ public class AccountServiceImpl implements AccountService {
                 predicates.add(criteriaBuilder.or(emailPredicate, fullNamePredicate));
             }
 
-            if (StringUtils.isNotBlank(status)) {
-                predicates.add(criteriaBuilder.equal(root.get("accountStatus"), AccountStatus.valueOf(status.toUpperCase())));
+            if (status != null) {
+                predicates.add(criteriaBuilder.equal(root.get("accountStatus"), status));
             }
 
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
     }
+
 }

@@ -3,7 +3,8 @@ package com.codewithdang.kltn_giaphaonline.events.consumer;
 import com.codewithdang.kltn_giaphaonline.config.rabbitmq.RabbitMQConfig;
 import com.codewithdang.kltn_giaphaonline.dto.request.email.*;
 import com.codewithdang.kltn_giaphaonline.events.consumer.handler.*;
-import com.codewithdang.kltn_giaphaonline.events.consumer.handler.EmailFamilyEventReminderHandler;
+import com.codewithdang.kltn_giaphaonline.events.producer.EmailProducer;
+import com.codewithdang.kltn_giaphaonline.service.email.EmailOutboxService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -11,7 +12,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitHandler;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.mail.MailSendException;
+import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -27,41 +29,42 @@ public class EmailConsumer {
     EmailInvitationAccountHandler emailInvitationAccountHandler;
     EmailForgotPasswordOTPHandler passwordOTPHandler;
     EmailFamilyEventReminderHandler emailFamilyEventReminderHandler;
+    EmailOutboxService outboxService;
 
     @RabbitHandler
-    public void handleEmail(EmailOTP email) {
-        log.info("Received OTP email for {}", email.getToEmail());
-        safeHandle(() -> emailOTPHandler.handle(email), "OTP");
+    public void handleEmail(@Payload EmailOTP email,
+                            @Header(name = EmailProducer.OUTBOX_ID_HEADER, required = false) Long outboxId) {
+        deliver(outboxId, "OTP", () -> emailOTPHandler.handle(email));
     }
 
     @RabbitHandler
-    public void handleWelcome(EmailWelcome email) {
-        log.info("Received welcome email for {}", email.getToEmail());
-        safeHandle(() -> emailWelcomeHandler.handle(email), "Welcome");
+    public void handleWelcome(@Payload EmailWelcome email,
+                              @Header(name = EmailProducer.OUTBOX_ID_HEADER, required = false) Long outboxId) {
+        deliver(outboxId, "Welcome", () -> emailWelcomeHandler.handle(email));
     }
 
     @RabbitHandler
-    public void handleEmailVerifyAccount(EmailVerifyAccount verifyAccount) {
-        log.info("Received verify account email for {}", verifyAccount.getToEmail());
-        safeHandle(() -> emailVerifyAccountHandler.handle(verifyAccount), "Verify Account");
+    public void handleEmailVerifyAccount(@Payload EmailVerifyAccount email,
+                                         @Header(name = EmailProducer.OUTBOX_ID_HEADER, required = false) Long outboxId) {
+        deliver(outboxId, "Verify Account", () -> emailVerifyAccountHandler.handle(email));
     }
 
     @RabbitHandler
-    public void handleInvitationMemberEmail(EmailInvitationAccount invitationAccount) {
-        log.info("Received invitation email for {}", invitationAccount.getToEmail());
-        safeHandle(() -> emailInvitationAccountHandler.handle(invitationAccount), "Invitation Account");
+    public void handleInvitationMemberEmail(@Payload EmailInvitationAccount email,
+                                            @Header(name = EmailProducer.OUTBOX_ID_HEADER, required = false) Long outboxId) {
+        deliver(outboxId, "Invitation Account", () -> emailInvitationAccountHandler.handle(email));
     }
 
     @RabbitHandler
-    public void handleForgotPasswordEmail(ResetPasswordEmail resetPasswordEmail) {
-        log.info("Received forgot password email for {}", resetPasswordEmail.getToEmail());
-        safeHandle(() -> passwordOTPHandler.handle(resetPasswordEmail), "Forgot Password OTP");
+    public void handleForgotPasswordEmail(@Payload ResetPasswordEmail email,
+                                          @Header(name = EmailProducer.OUTBOX_ID_HEADER, required = false) Long outboxId) {
+        deliver(outboxId, "Forgot Password OTP", () -> passwordOTPHandler.handle(email));
     }
 
     @RabbitHandler
-    public void handleFamilyEventReminder(EmailFamilyEventReminder email) {
-        log.info("Received family event reminder email for {}", email.getToEmail());
-        safeHandle(() -> emailFamilyEventReminderHandler.handle(email), "Family Event Reminder");
+    public void handleFamilyEventReminder(@Payload EmailFamilyEventReminder email,
+                                          @Header(name = EmailProducer.OUTBOX_ID_HEADER, required = false) Long outboxId) {
+        deliver(outboxId, "Family Event Reminder", () -> emailFamilyEventReminderHandler.handle(email));
     }
 
     @RabbitHandler(isDefault = true)
@@ -76,14 +79,36 @@ public class EmailConsumer {
         void handle() throws Exception;
     }
 
-    private void safeHandle(EmailHandler handler, String type) {
+    /**
+     * Bỏ qua mail đã gửi hoặc quá hạn. Gửi lỗi thì ném ra ngoài để RabbitMQ thử lại,
+     * hết lượt message sang dead letter queue.
+     */
+    private void deliver(Long outboxId, String type, EmailHandler handler) {
+        if (outboxId != null && !outboxService.isDeliverable(outboxId)) {
+            log.info("Skip {} email: outbox {} is finished or expired", type, outboxId);
+            return;
+        }
         try {
             handler.handle();
-            log.info("{} email handled successfully", type);
-        } catch (MailSendException e) {
-            log.error("{} email failed: {}", type, e.getMessage(), e);
         } catch (Exception e) {
-            log.error("{} email consumer failed", type, e);
+            log.error("{} email failed (outbox {}): {}", type, outboxId, e.getMessage());
+            if (outboxId != null) {
+                updateOutbox(outboxId, () -> outboxService.recordError(outboxId, e.toString()));
+            }
+            throw new IllegalStateException(type + " email failed", e);
+        }
+        log.info("{} email sent (outbox {})", type, outboxId);
+        if (outboxId != null) {
+            updateOutbox(outboxId, () -> outboxService.markSent(outboxId));
+        }
+    }
+
+    /** Ghi trạng thái lỗi thì chỉ log: ném ra sau khi mail đã đi sẽ làm gửi trùng. */
+    private void updateOutbox(Long outboxId, Runnable update) {
+        try {
+            update.run();
+        } catch (Exception e) {
+            log.error("Cannot update outbox {}: {}", outboxId, e.getMessage());
         }
     }
 }

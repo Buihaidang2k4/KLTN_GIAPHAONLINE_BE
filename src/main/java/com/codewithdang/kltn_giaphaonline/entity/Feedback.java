@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.FeedbackStatus;
-import com.codewithdang.kltn_giaphaonline.enums.FeedbackType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -9,16 +7,17 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
-
 @Entity
-@Table(name = "feedbacks")
+@Table(name = "feedbacks", indexes = {
+        @Index(name = "idx_feedback_user", columnList = "user_id")
+})
 @Getter
 @Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class Feedback {
+public class Feedback extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -27,13 +26,11 @@ public class Feedback {
     /**
      * Người gửi phản hồi
      */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
-    Account account;
+    @Column(name = "user_id")
+    Long accountId;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
-    FeedbackType type;
+    Integer type;
 
     @Column(nullable = false, length = 255)
     String subject;
@@ -41,9 +38,8 @@ public class Feedback {
     @Column(nullable = false, columnDefinition = "TEXT")
     String content;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
-    FeedbackStatus status;
+    Integer status;
 
     @Column(columnDefinition = "TEXT")
     String adminResponse;

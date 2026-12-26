@@ -9,18 +9,21 @@ import lombok.experimental.FieldDefaults;
 @Data
 @FieldDefaults(level = lombok.AccessLevel.PRIVATE)
 public class ResetPasswordReq {
-    @NotBlank(message = "Mã OTP không được để trống")
-    String otp;
+    @NotBlank(message = "{validation.email.required}")
+    String email;
 
-    @NotBlank(message = "Mật khẩu mới không được để trống")
-    @Size(min = 8, message = "Mật khẩu phải có ít nhất 8 ký tự")
+    @NotBlank(message = "{validation.phone.required}")
+    String phoneNumber;
+
+    @NotBlank(message = "{validation.password.new.required}")
+    @Size(min = 8, message = "{validation.password.minLength}")
     @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]{8,}$",
-            message = "Mật khẩu phải bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt")
+            message = "{validation.password.pattern}")
     String newPassword;
 
-    @NotBlank(message = "Mật khẩu mới không được để trống")
-    @Size(min = 8, message = "Mật khẩu phải có ít nhất 8 ký tự")
+    @NotBlank(message = "{validation.password.new.required}")
+    @Size(min = 8, message = "{validation.password.minLength}")
     @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]{8,}$",
-            message = "Mật khẩu phải bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt")
+            message = "{validation.password.pattern}")
     String confirmPassword;
 }

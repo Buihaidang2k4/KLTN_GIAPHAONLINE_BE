@@ -1,24 +1,21 @@
 package com.codewithdang.kltn_giaphaonline.service.auth;
 
-import com.codewithdang.kltn_giaphaonline.dto.event.UserRegisteredEvent;
+import com.codewithdang.kltn_giaphaonline.constants.StatusConstants;
+import com.codewithdang.kltn_giaphaonline.constants.RoleConstants;
+import com.codewithdang.kltn_giaphaonline.i18n.Messages;
+import com.codewithdang.kltn_giaphaonline.repository.AccountRoleRepo;
 import com.codewithdang.kltn_giaphaonline.dto.request.*;
 import com.codewithdang.kltn_giaphaonline.dto.response.*;
 import com.codewithdang.kltn_giaphaonline.entity.*;
-import com.codewithdang.kltn_giaphaonline.enums.AccountStatus;
-import com.codewithdang.kltn_giaphaonline.enums.FamilyInvitationStatus;
-import com.codewithdang.kltn_giaphaonline.enums.RoleEnums;
 import com.codewithdang.kltn_giaphaonline.exception.AppException;
 import com.codewithdang.kltn_giaphaonline.exception.ErrorCode;
 import com.codewithdang.kltn_giaphaonline.mapper.AccountMapper;
-import com.codewithdang.kltn_giaphaonline.repo.AccountRepo;
-import com.codewithdang.kltn_giaphaonline.repo.FamilyInvitationRepo;
-import com.codewithdang.kltn_giaphaonline.repo.PasswordResetTokenRepo;
-import com.codewithdang.kltn_giaphaonline.service.account_verification_token.AccountVerificationTokenService;
+import com.codewithdang.kltn_giaphaonline.repository.AccountRepo;
+import com.codewithdang.kltn_giaphaonline.repository.FamilyInvitationRepo;
 import com.codewithdang.kltn_giaphaonline.service.family.FamilyService;
-import com.codewithdang.kltn_giaphaonline.service.family_invitation.FamilyInvitationService;
-import com.codewithdang.kltn_giaphaonline.service.family_subscription.FamilySubscriptionService;
-import com.codewithdang.kltn_giaphaonline.service.forgot_password.PasswordResetTokenService;
-import com.codewithdang.kltn_giaphaonline.service.revoked_token.RevokedTokenService;
+import com.codewithdang.kltn_giaphaonline.service.invitation.FamilyInvitationService;
+import com.codewithdang.kltn_giaphaonline.service.familysubscription.FamilySubscriptionService;
+import com.codewithdang.kltn_giaphaonline.service.revokedtoken.RevokedTokenService;
 import com.codewithdang.kltn_giaphaonline.service.role.RoleService;
 import com.codewithdang.kltn_giaphaonline.service.session.SessionService;
 import com.nimbusds.jose.JOSEException;
@@ -44,7 +41,6 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.CollectionUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
@@ -60,18 +56,17 @@ import static com.codewithdang.kltn_giaphaonline.utils.ConstantUtils.REFRESH_TOK
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class AuthServiceImpl implements AuthService {
+    Messages messages;
+    AccountRoleRepo accountRoleRepo;
     AccountRepo accountRepo;
     PasswordEncoder passwordEncoder;
     RevokedTokenService revokedTokenService;
     ApplicationEventPublisher eventPublisher;
-    AccountVerificationTokenService verificationTokenService;
     RoleService roleService;
     FamilyService familyService;
     FamilyInvitationRepo familyInvitationRepo;
     FamilyInvitationService familyInvitationService;
     AccountMapper accountMapper;
-    PasswordResetTokenService passwordResetTokenService;
-    PasswordResetTokenRepo passwordResetTokenRepo;
     FamilySubscriptionService familySubscriptionService;
     SessionService sessionService;
 
@@ -95,16 +90,16 @@ public class AuthServiceImpl implements AuthService {
      * @throws ParseException
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public LoginRes authenticate(LoginReq loginReq, HttpServletResponse httpRes) throws ParseException {
-        Account account = accountRepo.findByEmail(loginReq.email())
-                .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
+        Account account = findByEmailInput(loginReq.email())
+                .filter(a -> passwordEncoder.matches(loginReq.password(), a.getPasswordHash()))
+                .orElseThrow(() -> new AppException(ErrorCode.PASSWORD_NOT_MATCH));
 
-        if (!account.getAccountStatus().equals(AccountStatus.ACTIVE))
+        if (account.getAccountStatus() != StatusConstants.Account.ACTIVE)
             throw new AppException(ErrorCode.ACCOUNT_NOT_ACTIVE);
 
-        if (!passwordEncoder.matches(loginReq.password(), account.getPasswordHash()))
-            throw new AppException(ErrorCode.PASSWORD_NOT_MATCH);
+        // Nhớ ngôn ngữ đang dùng để job nền gửi email/thông báo đúng tiếng
 
         String accessToken = buildToken(account, Duration.ofMillis(ACCESS_TOKEN_DURATION), ACCESS_TOKEN);
         String refreshToken = buildToken(account, Duration.ofMillis(REFRESH_TOKEN_DURATION), REFRESH_TOKEN);
@@ -152,34 +147,24 @@ public class AuthServiceImpl implements AuthService {
                 .phoneNumber(req.phoneNumber())
                 .passwordHash(passwordEncoder.encode(req.password()))
                 .fullName(req.fullName())
-                .accountStatus(AccountStatus.PENDING)
+                // Dùng nội bộ: đăng ký xong đăng nhập được ngay, không xác thực email
+                .accountStatus(StatusConstants.Account.ACTIVE)
                 .build();
 
         accountRepo.save(account);
 
-        roleService.assignRoleToAccount(account, RoleEnums.FAMILY_ADMIN);
+        roleService.assignRoleToAccount(account, RoleConstants.FAMILY_ADMIN);
 
         // Create family
         FamilyRes familyRes = familyService.createFamily(FamilyReq.builder()
                 .ownerAccountId(account.getAccountId())
                 .familyName(req.familyName())
-                .description("Dòng họ " + req.familyName().toUpperCase())
+                .description(messages.vi("family.defaultDescription", req.familyName().toUpperCase()))
                 .build());
 
         // Get family entity and subscribe to default plan
         familySubscriptionService.subscribeFamilyToDefaultPlan(familyRes.getFamilyId(), account);
         log.info("Family {} subscribed to default FREE plan", familyRes.getFamilyId());
-
-        // verification email
-        AccountVerificationToken verificationToken =
-                verificationTokenService.createVerificationToken(account, requestedIp, userAgent);
-
-        eventPublisher.publishEvent(new UserRegisteredEvent(
-                account.getAccountId(),
-                account.getEmail(),
-                account.getFullName(),
-                verificationToken.getToken()
-        ));
 
         return accountMapper.toRegisterRes(account);
     }
@@ -197,7 +182,7 @@ public class AuthServiceImpl implements AuthService {
                 () -> new AppException(ErrorCode.FAMILY_INVITATION_NOT_EXISTED)
         );
 
-        if (familyInvitation.getInvitationStatus() != FamilyInvitationStatus.PENDING)
+        if (familyInvitation.getInvitationStatus() != StatusConstants.FamilyInvitation.PENDING)
             throw new AppException(ErrorCode.INVITATION_ALREADY_HANDLED);
 
         if (familyInvitation.getExpiredAt() != null && familyInvitation.getExpiredAt().isBefore(Instant.now()))
@@ -206,6 +191,8 @@ public class AuthServiceImpl implements AuthService {
         String email = familyInvitation.getInvitedEmail();
 
         if (accountRepo.existsByEmail(email)) throw new AppException(ErrorCode.ACCOUNT_EXISTED);
+        if (accountRepo.existsByPhoneNumber(req.phoneNumber()))
+            throw new AppException(ErrorCode.PHONE_NUMBER_ALREADY_EXISTS);
 
         if (!req.password().equals(req.confirmPassword())) throw new AppException(ErrorCode.PASSWORD_NOT_MATCH);
 
@@ -215,12 +202,12 @@ public class AuthServiceImpl implements AuthService {
                 .phoneNumber(req.phoneNumber())
                 .passwordHash(passwordEncoder.encode(req.password()))
                 .fullName(req.fullName())
-                .accountStatus(AccountStatus.ACTIVE)
+                .accountStatus(StatusConstants.Account.ACTIVE)
                 .build();
 
         accountRepo.save(account);
 
-        roleService.assignRoleToAccount(account, RoleEnums.FAMILY_ADMIN);
+        roleService.assignRoleToAccount(account, RoleConstants.FAMILY_ADMIN);
 
         // Chấp nhận lời mời và add vào family member
         familyInvitationService.acceptInvitationForNewAccount(token, account);
@@ -254,6 +241,10 @@ public class AuthServiceImpl implements AuthService {
         revokedTokenService.revokedToken(refreshTokenFromCookieOld, expiryTime, request);
 
         Account account = accountRepo.findByEmail(email).orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
+        if (account.getAccountStatus() != StatusConstants.Account.ACTIVE)
+            throw new AppException(ErrorCode.ACCOUNT_NOT_ACTIVE);
+        if (sessionService.isIssuedBeforeRevocation(account.getAccountId(), jwtClaimsSet.getIssueTime().toInstant()))
+            throw new AppException(ErrorCode.TOKEN_REVOKED);
 
         String newAccessToken = buildToken(account, Duration.ofMillis(ACCESS_TOKEN_DURATION), ACCESS_TOKEN);
         String newRefreshToken = buildToken(account, Duration.ofMillis(REFRESH_TOKEN_DURATION), REFRESH_TOKEN);
@@ -271,73 +262,41 @@ public class AuthServiceImpl implements AuthService {
         response.addHeader(HttpHeaders.SET_COOKIE, cookieRefresh.toString());
     }
 
+    /**
+     * Đặt lại mật khẩu không cần mail: người dùng chứng minh bằng email và số điện thoại đã đăng ký.
+     * Đổi xong thì đăng xuất khỏi mọi thiết bị.
+     */
     @Override
     @Transactional
-    public void forgotPasswordSendOTP(String email, String requestIp) {
-        Account account = accountRepo.findByEmail(email)
-                .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
-
-        if (!account.getAccountStatus().equals(AccountStatus.ACTIVE))
-            throw new AppException(ErrorCode.ACCOUNT_NOT_ACTIVE);
-
-        // send Token
-        passwordResetTokenService.sendOTP(account.getEmail(), requestIp, account);
-        log.info("=== Send OTP Successfully ===");
-    }
-
-    @Override
-    public void verifyForgotPasswordOtpHash(String otp) {
-        // verify
-        passwordResetTokenService.verifyOTP(otp);
-        log.info("=== Verify OTP Successfully ===");
-    }
-
-    @Override
-    @Transactional
-    public void resendOTPForgotPassword(String email, String requestIp) {
-        Account account = accountRepo.findByEmail(email)
-                .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
-
-        if (!account.getAccountStatus().equals(AccountStatus.ACTIVE))
-            throw new AppException(ErrorCode.ACCOUNT_NOT_ACTIVE);
-
-        // Invalidate old OTP tokens (set isSuccess = false nếu chưa dùng)
-        List<PasswordResetToken> oldTokens = passwordResetTokenRepo.findAllByAccountAndIsSuccessFalse(account);
-        oldTokens.forEach(token -> {
-            if (token.getExpiresAt().isAfter(Instant.now())) {
-                token.setIsSuccess(false);
-                passwordResetTokenRepo.save(token);
-            }
-        });
-
-        // Send new OTP
-        passwordResetTokenService.sendOTP(account.getEmail(), requestIp, account);
-        log.info("=== Resend OTP Successfully for Email: {} ===", email);
-    }
-
-    @Override
-    @Transactional
-    public void resetPasswordWithOtp(ResetPasswordReq req) {
-        // 1. Kiểm tra OTP từ PasswordResetToken repo
-        PasswordResetToken resetToken = passwordResetTokenRepo.findByOtp(req.getOtp())
-                .orElseThrow(() -> new AppException(ErrorCode.OTP_FORGOT_PASSWORD_NOT_EXISTED));
-
-        // 2. Kiểm tra OTP đã verify chưa
-        if (Boolean.FALSE.equals(resetToken.getIsSuccess()))
-            throw new AppException(ErrorCode.OTP_FORGOT_PASSWORD_NOT_VERIFIED);
-
-        Account account = resetToken.getAccount();
-
+    public void resetPassword(ResetPasswordReq req) {
         if (!req.getNewPassword().equals(req.getConfirmPassword()))
             throw new AppException(ErrorCode.PASSWORD_NOT_MATCH);
 
+        // Không tiết lộ email có tồn tại hay không: sai gì cũng báo cùng một lỗi
+        Account account = findByEmailInput(req.getEmail())
+                .filter(found -> found.getAccountStatus() == StatusConstants.Account.ACTIVE)
+                .filter(found -> samePhone(found.getPhoneNumber(), req.getPhoneNumber()))
+                .orElseThrow(() -> new AppException(ErrorCode.RESET_IDENTITY_MISMATCH));
         account.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
-        resetToken.setIsSuccess(false);
         accountRepo.save(account);
 
-        // Thu hồi toàn bộ phiên đăng nhập cũ trên mọi thiết bị khi đổi mật khẩu
         sessionService.removeAllSessions(account.getAccountId());
-        log.info("=== Change Password Successfully  Account Id = {}, Revoked all sessions ===", account.getAccountId());
+        log.info("=== Reset password successfully, accountId={} ===", account.getAccountId());
+    }
+
+    /** So số điện thoại, bỏ qua khoảng trắng và coi +84 như số 0 đầu. */
+    private boolean samePhone(String stored, String given) {
+        return stored != null && normalizePhone(stored).equals(normalizePhone(given));
+    }
+
+    private String normalizePhone(String phone) {
+        return phone.replaceAll("[\\s.\\-]", "").replaceFirst("^\\+84", "0");
+    }
+
+    private Optional<Account> findByEmailInput(String email) {
+        String trimmed = email.trim();
+        return accountRepo.findByEmail(trimmed)
+                .or(() -> accountRepo.findByEmail(trimmed.toLowerCase()));
     }
 
     /***
@@ -376,71 +335,59 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
-    /***
-     * Logout session
-     * @param request
-     * @param response
-     * @throws ParseException
-     */
+    /** Đăng xuất phiên hiện tại: thu hồi access/refresh token và xoá cookie. */
     @Override
     public void logout(HttpServletRequest request, HttpServletResponse response) throws ParseException {
-        String refreshToken = getTokenFromCookie(request, REFRESH_TOKEN);
         String accessToken = getTokenFromCookie(request, ACCESS_TOKEN);
-
-        if (accessToken != null) {
-            JWTClaimsSet accessClaims = decodeToken(accessToken);
-            revokedTokenService.revokedToken(
-                    accessToken,
-                    accessClaims.getExpirationTime().toInstant(),
-                    request
-            );
-            // Xóa session khỏi Redis
-            String email = accessClaims.getSubject();
-            accountRepo.findByEmail(email).ifPresent(acc ->
-                    sessionService.removeSession(acc.getAccountId(), accessClaims.getJWTID())
-            );
+        Optional<JWTClaimsSet> access = readClaims(accessToken, false);
+        if (access.isPresent()) {
+            JWTClaimsSet claims = access.get();
+            revokedTokenService.revokedToken(accessToken, claims.getExpirationTime().toInstant(), request);
+            accountRepo.findByEmail(claims.getSubject()).ifPresent(acc ->
+                    sessionService.removeSession(acc.getAccountId(), claims.getJWTID()));
         }
 
-        // Thu hồi Refresh Token
-        if (refreshToken != null) {
-            revokedTokenService.revokedToken(
-                    refreshToken,
-                    decodeToken(refreshToken).getExpirationTime().toInstant(),
-                    request
-            );
+        String refreshToken = getTokenFromCookie(request, REFRESH_TOKEN);
+        Optional<JWTClaimsSet> refresh = readClaims(refreshToken, true);
+        if (refresh.isPresent()) {
+            revokedTokenService.revokedToken(refreshToken, refresh.get().getExpirationTime().toInstant(), request);
         }
 
-        // Clear cookies
         response.addHeader(HttpHeaders.SET_COOKIE, clearCookie(ACCESS_TOKEN).toString());
         response.addHeader(HttpHeaders.SET_COOKIE, clearCookie(REFRESH_TOKEN).toString());
     }
 
     @Override
     public void logoutAll(HttpServletRequest request, HttpServletResponse response) throws ParseException {
-        String accessToken = getTokenFromCookie(request, ACCESS_TOKEN);
-        if (accessToken != null) {
-            JWTClaimsSet claims = decodeToken(accessToken);
-            String email = claims.getSubject();
-            accountRepo.findByEmail(email).ifPresent(acc ->
-                    sessionService.removeAllSessions(acc.getAccountId())
-            );
-        }
+        currentAccountFromCookie(request).ifPresent(acc -> sessionService.removeAllSessions(acc.getAccountId()));
         logout(request, response);
     }
 
     @Override
     public List<UserSessionRes> getActiveSessions(HttpServletRequest request) throws ParseException {
+        Optional<Account> account = currentAccountFromCookie(request);
+        if (account.isEmpty()) return Collections.emptyList();
+
+        String currentJwtId = decodeToken(getTokenFromCookie(request, ACCESS_TOKEN)).getJWTID();
+        return sessionService.getActiveSessions(account.get().getAccountId(), currentJwtId);
+    }
+
+    /** Claims của token nếu chữ ký đúng, còn hạn và đúng loại; ngược lại rỗng. */
+    private Optional<JWTClaimsSet> readClaims(String token, boolean isRefresh) {
+        if (token == null) return Optional.empty();
+        try {
+            return Optional.of(verifyToken(token, isRefresh).getJWTClaimsSet());
+        } catch (ParseException | JOSEException | AppException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Chủ của access token trong cookie, chỉ khi token còn hiệu lực và chưa bị thu hồi. */
+    private Optional<Account> currentAccountFromCookie(HttpServletRequest request) {
         String accessToken = getTokenFromCookie(request, ACCESS_TOKEN);
-        if (accessToken == null) return Collections.emptyList();
-
-        JWTClaimsSet claims = decodeToken(accessToken);
-        String email = claims.getSubject();
-        String currentJwtId = claims.getJWTID();
-
-        Optional<Account> accountOpt = accountRepo.findByEmail(email);
-        if (accountOpt.isEmpty()) return Collections.emptyList();
-
-        return sessionService.getActiveSessions(accountOpt.get().getAccountId(), currentJwtId);
+        return readClaims(accessToken, false)
+                .filter(claims -> !revokedTokenService.isTokenRevoked(accessToken))
+                .flatMap(claims -> accountRepo.findByEmail(claims.getSubject()));
     }
 
     private ResponseCookie clearCookie(String cookieName) {
@@ -517,14 +464,8 @@ public class AuthServiceImpl implements AuthService {
 
     private String buildScope(Account account) {
         StringJoiner stringJoiner = new StringJoiner(" ");
-        Set<AccountRole> accountRoles = account.getAccountRoles();
-
-        if (!CollectionUtils.isEmpty(accountRoles)) {
-            accountRoles.forEach(ar -> {
-                stringJoiner.add("ROLE_" + ar.getRole().getName());
-            });
-        }
-
+        accountRoleRepo.findAllByAccountId(account.getAccountId())
+                .forEach(accountRole -> stringJoiner.add("ROLE_" + accountRole.getRoleName()));
         return stringJoiner.toString();
     }
 

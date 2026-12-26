@@ -18,7 +18,7 @@ import java.time.Instant;
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class SubscriptionPlan {
+public class SubscriptionPlan extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -52,8 +52,6 @@ public class SubscriptionPlan {
     @Column(name = "duration_month", nullable = false)
     Integer durationMonth;
 
-    @Column(name = "is_active", nullable = false)
-    Boolean isActive;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

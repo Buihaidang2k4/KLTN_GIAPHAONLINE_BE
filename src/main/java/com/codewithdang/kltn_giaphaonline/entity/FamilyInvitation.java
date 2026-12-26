@@ -1,6 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.FamilyInvitationStatus;
+import com.codewithdang.kltn_giaphaonline.constants.StatusConstants;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -10,42 +10,41 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "family_invitations")
+@Table(name = "family_invitations", indexes = {
+        @Index(name = "idx_invitation_family", columnList = "family_id"),
+        @Index(name = "idx_invitation_email", columnList = "invited_email"),
+        @Index(name = "idx_invitation_inviter", columnList = "invited_by_account_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class FamilyInvitation {
+public class FamilyInvitation extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "family_invitation_id")
     Long familyInvitationId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "family_id", nullable = false)
-    Family family;
+    @Column(name = "family_id", nullable = false)
+    Long familyId;
 
     @Column(name = "invited_email", nullable = false)
     String invitedEmail;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "role_name")
-    Role role;
+    @Column(name = "role_name")
+    String roleName;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "invited_account_id")
-    Account invitedAccount;
+    @Column(name = "invited_account_id")
+    Long invitedAccountId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "invited_by_account_id", nullable = false)
-    Account invitedByAccount;
+    @Column(name = "invited_by_account_id", nullable = false)
+    Long invitedByAccountId;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    FamilyInvitationStatus invitationStatus;
+    Integer invitationStatus;
 
     @Column(name = "invite_token", unique = true)
     String inviteToken;
@@ -67,4 +66,9 @@ public class FamilyInvitation {
     @UpdateTimestamp
     @Column(name = "updated_at")
     Instant updatedAt;
+
+    @Override
+    protected Boolean lifecycleActive() {
+        return invitationStatus == StatusConstants.FamilyInvitation.PENDING;
+    }
 }

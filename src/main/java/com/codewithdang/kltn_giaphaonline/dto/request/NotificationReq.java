@@ -1,6 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.dto.request;
 
-import com.codewithdang.kltn_giaphaonline.enums.NotificationType;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -12,7 +13,8 @@ import lombok.experimental.FieldDefaults;
 public class NotificationReq {
     Long recipientAccountId;
     Long senderAccountId;
-    NotificationType type;
+    @Min(1) @Max(11)
+    Integer type;
     String title;
     String content;
     Long referenceId;

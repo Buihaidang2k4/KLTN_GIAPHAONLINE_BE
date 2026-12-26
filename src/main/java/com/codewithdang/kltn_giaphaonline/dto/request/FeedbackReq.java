@@ -1,6 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.dto.request;
 
-import com.codewithdang.kltn_giaphaonline.enums.FeedbackType;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -14,14 +15,15 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Builder
 public class FeedbackReq {
-    @NotBlank(message = "Vui lòng nhập tiêu đề")
-    @Size(max = 255, message = "Tiêu đề không được vượt quá 255 ký tự")
+    @NotBlank(message = "{validation.title.required}")
+    @Size(max = 255, message = "{validation.title.tooLong}")
     String subject;
 
-    @NotBlank(message = "Vui lòng nhập nội dung")
-    @Size(max = 1000, message = "Nội dung không được vượt quá 1000 ký tự")
+    @NotBlank(message = "{validation.content.required}")
+    @Size(max = 1000, message = "{validation.content.tooLong}")
     String content;
 
-    @NotNull(message = "Vui lòng chọn loại phản hồi")
-    FeedbackType type;
+    @NotNull(message = "{validation.feedback.type.required}")
+    @Min(1) @Max(4)
+    Integer type;
 }

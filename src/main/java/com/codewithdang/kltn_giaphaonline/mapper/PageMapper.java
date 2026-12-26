@@ -15,11 +15,11 @@ public interface PageMapper {
             Page<E> page,
             Function<E, D> mapper
     ) {
-        List<D> items = page.getContent()
-                .stream()
-                .map(mapper)
-                .toList();
+        return toPageResponse(page, page.getContent().stream().map(mapper).toList());
+    }
 
+    /** Dùng khi cả trang được dựng một lượt (nạp dữ liệu liên kết theo lô); {@code items} cùng thứ tự với trang. */
+    default <D> PageResponse<D> toPageResponse(Page<?> page, List<D> items) {
         return PageResponse.<D>builder()
                 .page(page.getNumber())
                 .size(page.getSize())

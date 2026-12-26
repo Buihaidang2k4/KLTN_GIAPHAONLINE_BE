@@ -9,13 +9,15 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.sql.Timestamp;
 
 @Entity
-@Table(name = "ceremony_timeline_preparations")
+@Table(name = "ceremony_timeline_preparations", indexes = {
+        @Index(name = "idx_preparation_timeline", columnList = "timeline_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class CeremonyTimelinePreparation {
+public class CeremonyTimelinePreparation extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -48,7 +50,6 @@ public class CeremonyTimelinePreparation {
     @Column(name = "updated_at")
     Timestamp updatedAt;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "timeline_id", nullable = false)
-    CeremonyTimeline timeline;
+    @Column(name = "timeline_id", nullable = false)
+    Long timelineId;
 }

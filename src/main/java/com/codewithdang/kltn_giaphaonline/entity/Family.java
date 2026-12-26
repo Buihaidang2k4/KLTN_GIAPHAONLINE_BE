@@ -11,22 +11,23 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "families")
+@Table(name = "families", indexes = {
+        @Index(name = "idx_family_owner", columnList = "owner_account_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class Family {
+public class Family extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "family_id")
     Long familyId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "owner_account_id")
-    Account owner;
+    @Column(name = "owner_account_id")
+    Long ownerAccountId;
 
     @Column(name = "family_name", nullable = false)
     String familyName;
@@ -45,15 +46,4 @@ public class Family {
     @Column(name = "updated_at")
     Instant updatedAt;
 
-    @Builder.Default
-    @OneToMany(mappedBy = "family", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FamilyMember> members = new LinkedHashSet<>();
-
-    @Builder.Default
-    @OneToMany(mappedBy = "family", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<FamilyInvitation> invitations = new LinkedHashSet<>();
-
-    @Builder.Default
-    @OneToMany(mappedBy = "family", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<Ceremony> ceremonies = new LinkedHashSet<>();
 }

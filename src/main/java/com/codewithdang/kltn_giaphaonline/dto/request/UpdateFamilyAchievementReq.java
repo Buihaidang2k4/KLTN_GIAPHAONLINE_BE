@@ -1,6 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.dto.request;
 
-import com.codewithdang.kltn_giaphaonline.enums.AchievementType;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -8,7 +9,8 @@ import java.time.LocalDate;
 @Data
 public class UpdateFamilyAchievementReq {
     String personName;
-    AchievementType achievementType;
+    @Min(1) @Max(5)
+    Integer achievementType;
     String name;
     String rank;
     String organization;

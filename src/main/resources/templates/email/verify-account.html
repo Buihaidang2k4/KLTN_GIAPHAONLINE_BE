@@ -1,17 +1,15 @@
 <div th:fragment="main-content" style="text-align: center; padding: 10px 0;">
     <h2 style="color: #2c3e50; font-size: 24px; margin-bottom: 10px;">
-        Xác thực tài khoản, <span th:text="${fullName}" style="color: #4A6FA5;"></span>! 🛡️
+        <span th:text="#{email.verify.heading}"></span> <span th:text="${fullName}" style="color: #4A6FA5;"></span>! 🛡️
     </h2>
 
     <p style="color: #555555; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-        Cảm ơn bạn đã đăng ký tham gia hệ thống <strong>Gia Phả Online</strong>. <br>
-        Vui lòng nhấn vào nút bên dưới để xác nhận địa chỉ email và kích hoạt tài khoản của bạn:
+        <span th:text="#{email.verify.thanks}"></span> <br>
+        <span th:text="#{email.verify.instruction}"></span>
     </p>
 
     <div style="margin: 30px 0; font-family: Arial, sans-serif;">
-        <p style="font-size: 16px; color: #333; margin-bottom: 10px;">
-            Mã xác thực của bạn là:
-        </p>
+        <p style="font-size: 16px; color: #333; margin-bottom: 10px;" th:text="#{email.verify.codeLabel}"></p>
         <div style="background-color: #f4f4f4;
                 border: 2px dashed #27ae60;
                 color: #27ae60;
@@ -23,13 +21,11 @@
                 letter-spacing: 2px;">
             <span th:text="${verifyToken}">ABC-123-XYZ</span>
         </div>
-        <p style="font-size: 14px; color: #7f8c8d; margin-top: 10px;">
-            (Vui lòng copy mã này để hoàn tất quá trình kích hoạt)
-        </p>
+        <p style="font-size: 14px; color: #7f8c8d; margin-top: 10px;" th:text="#{email.verify.copyHint}"></p>
     </div>
 
     <p style="color: #888888; font-size: 13px; margin-top: 20px;">
-        Lưu ý: Liên kết này sẽ hết hạn sau 24 giờ. <br>
-        Nếu bạn không thực hiện đăng ký này, vui lòng bỏ qua email.
+        <span th:text="#{email.verify.expiry}"></span> <br>
+        <span th:text="#{email.verify.ignore}"></span>
     </p>
 </div>

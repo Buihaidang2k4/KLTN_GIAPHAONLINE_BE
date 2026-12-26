@@ -19,11 +19,6 @@ public class EmailWelcomeHandler extends AbstractEmailHandler<EmailWelcome> {
         context.setVariable("fullName", email.getFullName());
         context.setVariable("loginUrl", email.getLoginUrl());
 
-        sendHtml(
-                email.getToEmail(),
-                email.getSubject(),
-                "email/welcome",
-                context
-        );
+        sendHtml(email, "email/welcome", context);
     }
 }

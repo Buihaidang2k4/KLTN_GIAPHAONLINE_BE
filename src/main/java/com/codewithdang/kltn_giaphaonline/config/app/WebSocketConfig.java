@@ -11,6 +11,9 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
+    @Value("${app.frontend.base-url}")
+    private String frontendBaseUrl;
+
     @Value("${app.websocket.stomp.host:localhost}")
     private String stompHost;
 
@@ -38,7 +41,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("*")
+                .setAllowedOriginPatterns(frontendBaseUrl, "http://localhost:[*]")
                 .withSockJS();
     }
 }

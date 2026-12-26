@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.codewithdang.kltn_giaphaonline.repository.query.DashboardQueryMapper">
+
+    <!-- status dạng số của payments và family_subscriptions: xem StatusConstants -->
+    <!-- Mỗi bảng chỉ quét một lần, dùng FILTER để tách từng chỉ số -->
+    <select id="selectSystemSummary" resultType="com.codewithdang.kltn_giaphaonline.dto.response.DashboardSystemRes">
+        SELECT a.total_accounts,
+               a.total_accounts_active,
+               a.total_accounts_locked,
+               (SELECT COUNT(*) FROM families) AS total_families,
+               s.total_families_with_active_sub,
+               s.total_active_subscriptions,
+               s.total_expired_subscriptions,
+               p.total_payments,
+               p.total_payments_success,
+               p.total_payments_failed,
+               p.revenue_total,
+               p.revenue_this_month,
+               p.revenue_last_month
+        FROM (SELECT COUNT(*)                                          AS total_accounts,
+                     COUNT(*) FILTER (WHERE account_status = 1) AS total_accounts_active,
+                     COUNT(*) FILTER (WHERE account_status = 2) AS total_accounts_locked
+              FROM accounts) a
+        CROSS JOIN (SELECT COUNT(DISTINCT family_id) FILTER (WHERE status = 1) AS total_families_with_active_sub,
+                           COUNT(*) FILTER (WHERE status = 1)                  AS total_active_subscriptions,
+                           COUNT(*) FILTER (WHERE status = 2)                 AS total_expired_subscriptions
+                    FROM family_subscriptions) s
+        CROSS JOIN (SELECT COUNT(*)                                  AS total_payments,
+                           COUNT(*) FILTER (WHERE status = 2) AS total_payments_success,
+                           COUNT(*) FILTER (WHERE status = 3)  AS total_payments_failed,
+                           COALESCE(SUM(amount) FILTER (WHERE status = 2), 0) AS revenue_total,
+                           COALESCE(SUM(amount) FILTER (WHERE status = 2
+                               AND date_trunc('month', paid_at) = date_trunc('month', CURRENT_TIMESTAMP)), 0)
+                               AS revenue_this_month,
+                           COALESCE(SUM(amount) FILTER (WHERE status = 2
+                               AND date_trunc('month', paid_at) = date_trunc('month', CURRENT_TIMESTAMP - INTERVAL '1 month')), 0)
+                               AS revenue_last_month
+                    FROM payments
+                    WHERE is_active = 1) p
+    </select>
+
+    <select id="selectAccountGrowth" resultType="com.codewithdang.kltn_giaphaonline.dto.response.MonthlyStatRes">
+        SELECT to_char(created_at, 'YYYY-MM') AS month,
+               COUNT(*)                       AS count
+        FROM accounts
+        WHERE created_at >= #{from}
+        GROUP BY 1
+        ORDER BY 1
+    </select>
+
+    <select id="selectRevenueGrowth" resultType="com.codewithdang.kltn_giaphaonline.dto.response.MonthlyStatRes">
+        SELECT to_char(paid_at, 'YYYY-MM') AS month,
+               COALESCE(SUM(amount), 0)    AS value
+        FROM payments
+        WHERE status = 2
+          AND paid_at >= #{from}
+        GROUP BY 1
+        ORDER BY 1
+    </select>
+
+    <select id="selectFamilySummary" resultType="com.codewithdang.kltn_giaphaonline.dto.response.DashboardRes">
+        SELECT f.family_name AS current_family_name,
+               (SELECT COUNT(*) FROM persons p
+                         JOIN family_categories c ON c.family_category_id = p.family_category_id
+                WHERE c.family_id = f.family_id) AS total_persons,
+               (SELECT COUNT(DISTINCT p.generation) FROM persons p
+                         JOIN family_categories c ON c.family_category_id = p.family_category_id
+                WHERE c.family_id = f.family_id) AS total_generations,
+               (SELECT COUNT(*) FROM persons p
+                         JOIN family_categories c ON c.family_category_id = p.family_category_id
+                WHERE c.family_id = f.family_id AND p.gender = 1) AS male_count,
+               (SELECT COUNT(*) FROM persons p
+                         JOIN family_categories c ON c.family_category_id = p.family_category_id
+                WHERE c.family_id = f.family_id AND p.gender = 2) AS female_count,
+               (SELECT COUNT(*) FROM persons p
+                         JOIN family_categories c ON c.family_category_id = p.family_category_id
+                WHERE c.family_id = f.family_id AND p.life_status = 1) AS alive_count,
+               (SELECT COUNT(*) FROM persons p
+                         JOIN family_categories c ON c.family_category_id = p.family_category_id
+                WHERE c.family_id = f.family_id AND p.life_status = 2) AS deceased_count,
+               (SELECT COALESCE(SUM(c.total_person), 0) FROM family_categories c WHERE c.family_id = f.family_id)
+                   AS total_members_in_family_tree,
+               (SELECT COUNT(*) FROM family_events e WHERE e.family_id = f.family_id) AS total_events,
+               (SELECT COALESCE(SUM(al.media_count), 0) FROM albums al WHERE al.family_id = f.family_id)
+                   AS total_album_medias,
+               (SELECT COUNT(*) FROM family_achievements a WHERE a.family_id = f.family_id) AS total_achievement,
+               (SELECT COUNT(*) FROM ceremonies cr WHERE cr.family_id = f.family_id) AS total_customs,
+               (SELECT COUNT(*) FROM family_members fm
+                WHERE fm.family_id = f.family_id AND fm.role_name = 'FAMILY_ADMIN' AND fm.status = 1)
+                   AS total_admin,
+               ((SELECT COALESCE(SUM(m.file_size_bytes), 0)
+                FROM album_media m
+                         JOIN albums al ON al.album_id = m.album_id
+                WHERE al.family_id = f.family_id)
+                + (SELECT COALESCE(SUM(pm.file_size_bytes), 0)
+                FROM person_media pm
+                         JOIN persons p ON p.person_id = pm.person_id
+                         JOIN family_categories c ON c.family_category_id = p.family_category_id
+                WHERE c.family_id = f.family_id)) / 1048576
+                   AS total_used_storages,
+               sp.name_plan        AS current_subscription_plan_name,
+               sp.price::text      AS current_subscription_plan_price,
+               sp.max_storage_mb   AS total_storages,
+               sub.start_date      AS current_subscription_start_date,
+               sub.end_date        AS current_subscription_end_date
+        FROM families f
+                 LEFT JOIN LATERAL (SELECT fs.subscription_plan_id, fs.start_date, fs.end_date
+                                    FROM family_subscriptions fs
+                                    WHERE fs.family_id = f.family_id AND fs.status = 1
+                                    ORDER BY fs.created_at DESC
+                                    LIMIT 1) sub ON TRUE
+                 LEFT JOIN subscription_plans sp ON sp.subscription_plan_id = sub.subscription_plan_id
+        WHERE f.family_id = #{familyId}
+    </select>
+
+    <select id="selectGenerationStats" resultType="com.codewithdang.kltn_giaphaonline.dto.response.GenerationStatRes">
+        SELECT p.generation, COUNT(*) AS total
+        FROM persons p
+                 JOIN family_categories c ON c.family_category_id = p.family_category_id
+        WHERE c.family_id = #{familyId}
+          AND p.generation IS NOT NULL
+        GROUP BY p.generation
+        ORDER BY p.generation
+    </select>
+
+    <select id="selectBirthdays" resultType="com.codewithdang.kltn_giaphaonline.dto.response.BirthdayRes">
+        SELECT p.person_id, p.full_name, p.birth_date
+        FROM persons p
+                 JOIN family_categories c ON c.family_category_id = p.family_category_id
+        WHERE c.family_id = #{familyId}
+          AND p.life_status = 1
+          AND EXTRACT(MONTH FROM p.birth_date) = #{month}
+        ORDER BY EXTRACT(DAY FROM p.birth_date), p.full_name
+        LIMIT 6
+    </select>
+</mapper>

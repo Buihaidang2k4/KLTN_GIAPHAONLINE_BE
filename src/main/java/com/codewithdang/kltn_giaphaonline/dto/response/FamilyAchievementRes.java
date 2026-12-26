@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.AchievementType;
 import lombok.Data;
 
 import java.time.Instant;
@@ -11,7 +10,7 @@ public class FamilyAchievementRes {
     Long achievementId;
     Long familyId;
     String personName;
-    AchievementType achievementType;
+    Integer achievementType;
     String name;
     String rank;
     String organization;

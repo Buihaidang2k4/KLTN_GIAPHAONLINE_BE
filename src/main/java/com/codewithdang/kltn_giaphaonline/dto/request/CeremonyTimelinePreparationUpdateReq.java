@@ -10,23 +10,23 @@ import lombok.Setter;
 @Builder
 public class CeremonyTimelinePreparationUpdateReq {
 
-    @NotBlank(message = "Tên vật dụng không được để trống")
-    @Size(max = 255, message = "Tên vật dụng không quá 255 ký tự")
+    @NotBlank(message = "{validation.preparation.name.required}")
+    @Size(max = 255, message = "{validation.preparation.name.tooLong}")
     String itemName;
 
-    @NotBlank(message = "Loại vật dụng không được để trống")
+    @NotBlank(message = "{validation.preparation.type.required}")
     String itemType;
 
-    @NotNull(message = "Số lượng không được để trống")
-    @Min(value = 1, message = "Số lượng phải ít nhất là 1")
+    @NotNull(message = "{validation.preparation.quantity.required}")
+    @Min(value = 1, message = "{validation.preparation.quantity.min}")
     Integer quantity;
 
-    @NotBlank(message = "Đơn vị tính không được để trống")
+    @NotBlank(message = "{validation.preparation.unit.required}")
     String unit;
 
-    @Size(max = 500, message = "Ghi chú không quá 500 ký tự")
+    @Size(max = 500, message = "{validation.note.tooLong}")
     String note;
 
-    @NotNull(message = "Trạng thái bắt buộc không được để trống")
+    @NotNull(message = "{validation.preparation.required.required}")
     Boolean required;
 }

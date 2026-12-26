@@ -1,23 +1,26 @@
 package com.codewithdang.kltn_giaphaonline.utils;
 
 import com.codewithdang.kltn_giaphaonline.config.security.SecurityWhitelist;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import org.springframework.util.AntPathMatcher;
 
-public class SecurityMatcherUtils {
-    private static final AntPathMatcher matcher = new AntPathMatcher();
+import java.util.List;
 
-    public static boolean isPublic(String path) {
-        return SecurityWhitelist.PUBLIC_ENDPOINTS.stream()
-                .anyMatch(p -> matcher.match(p, path));
-    }
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class SecurityMatcherUtils {
 
-    public static boolean isSwagger(String path) {
-        return SecurityWhitelist.SWAGGER_ENDPOINTS.stream()
-                .anyMatch(p -> matcher.match(p, path));
-    }
+    private static final AntPathMatcher MATCHER = new AntPathMatcher();
 
     public static boolean isPublicOrSwagger(String path) {
-        return isPublic(path) || isSwagger(path);
+        return matches(SecurityWhitelist.PUBLIC_ENDPOINTS, path) || matches(SecurityWhitelist.SWAGGER_ENDPOINTS, path);
     }
 
+    public static boolean isPublicGet(String method, String path) {
+        return "GET".equalsIgnoreCase(method) && matches(SecurityWhitelist.PUBLIC_GET_ENDPOINTS, path);
+    }
+
+    private static boolean matches(List<String> patterns, String path) {
+        return patterns.stream().anyMatch(pattern -> MATCHER.match(pattern, path));
+    }
 }

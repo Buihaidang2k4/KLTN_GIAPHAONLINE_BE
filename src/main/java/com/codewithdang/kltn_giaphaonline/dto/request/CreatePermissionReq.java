@@ -3,18 +3,22 @@ package com.codewithdang.kltn_giaphaonline.dto.request;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 
 @Builder
 public record CreatePermissionReq(
-        @NotBlank(message = "PERMISSION_NAME_REQUIRED")
-        @Size(max = 50, message = "PERMISSION_NAME_TOO_LONG")
+        @NotBlank(message = "{validation.permission.name.required}")
+        @Size(max = 50, message = "{validation.permission.name.tooLong}")
         String name,
 
-        @NotBlank(message = "SCOPE_TYPE_REQUIRED")
-        String scopeType,
+        @NotNull(message = "{validation.scopeType.required}")
+        @Min(1) @Max(2)
+        Integer scopeType,
 
-        @Size(max = 255, message = "DESCRIPTION_TOO_LONG")
+        @Size(max = 255, message = "{validation.description.tooLong}")
         String description
 ) {
 }

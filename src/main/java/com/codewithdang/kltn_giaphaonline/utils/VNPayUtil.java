@@ -1,63 +1,55 @@
 package com.codewithdang.kltn_giaphaonline.utils;
 
-import jakarta.servlet.http.HttpServletRequest;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.security.MessageDigest;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
-public class VNPayUtil {
+/** Tạo và kiểm tra chữ ký HMAC-SHA512 theo đặc tả VNPay. */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class VNPayUtil {
+
     private static final String HMAC_SHA512 = "HmacSHA512";
 
-    public static boolean verifySignature(
-            Map<String, String> params,
-            String secretKey
-    ) {
+    /** So sánh chữ ký theo thời gian cố định để không lộ thông tin qua thời gian phản hồi. */
+    public static boolean verifySignature(Map<String, String> params, String secretKey) {
         String secureHash = params.get("vnp_SecureHash");
-
         if (secureHash == null || secureHash.isBlank()) {
             return false;
         }
 
         Map<String, String> verifyParams = new HashMap<>(params);
-
         verifyParams.remove("vnp_SecureHash");
         verifyParams.remove("vnp_SecureHashType");
 
-        String query = buildQuery(verifyParams);
-        String calculatedHash = hmacSHA512(secretKey, query);
-
-        return secureHash.equalsIgnoreCase(calculatedHash);
+        String calculatedHash = hmacSHA512(secretKey, buildQuery(verifyParams));
+        return MessageDigest.isEqual(
+                calculatedHash.getBytes(StandardCharsets.US_ASCII),
+                secureHash.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
     }
 
     public static String hmacSHA512(String secretKey, String data) {
         if (secretKey == null || secretKey.isBlank()) {
-            throw new IllegalArgumentException("Secret key không được để trống");
+            throw new IllegalArgumentException("Secret key must not be blank");
         }
-
         if (data == null) {
-            throw new IllegalArgumentException("Data không được null");
+            throw new IllegalArgumentException("Data must not be null");
         }
-
         try {
             Mac mac = Mac.getInstance(HMAC_SHA512);
-
-            SecretKeySpec keySpec = new SecretKeySpec(
-                    secretKey.getBytes(StandardCharsets.UTF_8),
-                    HMAC_SHA512
-            );
-
-            mac.init(keySpec);
-
-            byte[] hashBytes = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
-
-            return HexFormat.of().formatHex(hashBytes);
-
+            mac.init(new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), HMAC_SHA512));
+            return HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
-            throw new IllegalStateException("Không thể tạo HMAC SHA512", e);
+            throw new IllegalStateException("Cannot create HMAC SHA512", e);
         }
     }
 
@@ -68,28 +60,4 @@ public class VNPayUtil {
                 .map(e -> e.getKey() + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
                 .collect(Collectors.joining("&"));
     }
-
-    public static String getRandomNumber(int length) {
-        Random random = new Random();
-        String chars = "0123456789";
-        StringBuffer sb = new StringBuffer(length);
-        for (int i = 0; i < length; i++) {
-            sb.append(chars.charAt(random.nextInt(chars.length())));
-        }
-        return sb.toString();
-    }
-
-    public static String getIpAddress(HttpServletRequest request) {
-        String ipAdress;
-        try {
-            ipAdress = request.getHeader("X-FORWARDED-FOR");
-            if (ipAdress == null) {
-                ipAdress = request.getRemoteAddr();
-            }
-        } catch (Exception e) {
-            ipAdress = "Invalid IP:" + e.getMessage();
-        }
-        return ipAdress;
-    }
-
 }

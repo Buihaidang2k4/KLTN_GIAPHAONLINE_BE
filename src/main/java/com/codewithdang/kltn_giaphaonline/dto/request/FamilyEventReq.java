@@ -1,9 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.request;
 
-import com.codewithdang.kltn_giaphaonline.enums.CalendarType;
-import com.codewithdang.kltn_giaphaonline.enums.FamilyEventStatus;
-import com.codewithdang.kltn_giaphaonline.enums.ReminderEventType;
-import com.codewithdang.kltn_giaphaonline.enums.RepeatType;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -21,20 +17,24 @@ import java.time.LocalTime;
 @AllArgsConstructor
 @Builder
 public class FamilyEventReq {
-    @NotNull(message = "Event name is required")
+    @NotNull(message = "{validation.event.name.required}")
     String eventName;
     @JsonFormat(pattern = "HH:mm:ss")
     LocalTime eventTime;
-    @NotNull(message = "Day is required")
+    @NotNull(message = "{validation.event.day.required}")
     @Min(1)
     @Max(31)
     Integer day;
     Integer month;
     Integer year;
-    FamilyEventStatus status;
-    CalendarType calendarType;
-    RepeatType repeatType;
-    ReminderEventType reminderType;
+    @Min(1) @Max(2)
+    Integer status;
+    @Min(1) @Max(2)
+    Integer calendarType;
+    @Min(1) @Max(3)
+    Integer repeatType;
+    @Min(1) @Max(5)
+    Integer reminderType;
     String location;
     String locationMapUrl;
     String note;

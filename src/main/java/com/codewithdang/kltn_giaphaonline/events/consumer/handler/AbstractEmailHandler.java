@@ -1,5 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.events.consumer.handler;
 
+import java.util.Locale;
+import com.codewithdang.kltn_giaphaonline.i18n.SupportedLocales;
 import com.codewithdang.kltn_giaphaonline.dto.request.email.EmailBase;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -23,17 +25,19 @@ public abstract class AbstractEmailHandler<T extends EmailBase>
     @Override
     public abstract void handle(T email) throws Exception;
 
+    /** Dựng thư tiếng Việt: câu chữ trong template lấy từ bundle. */
     protected void sendHtml(
-            String toEmail,
-            String subject,
+            T email,
             String template,
             Context context
     ) throws MessagingException {
+        Locale locale = SupportedLocales.DEFAULT;
+        context.setLocale(locale);
         // template child
         String childContent = templateEngine.process(template, context);
 
         // inject base
-        Context base = new Context();
+        Context base = new Context(locale);
         base.setVariable("content", childContent);
 
         // base
@@ -43,8 +47,8 @@ public abstract class AbstractEmailHandler<T extends EmailBase>
         MimeMessage mimeMessage = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
 
-        helper.setTo(toEmail);
-        helper.setSubject(subject);
+        helper.setTo(email.getToEmail());
+        helper.setSubject(email.getSubject());
         helper.setText(baseContent, true);
 
         // image logo

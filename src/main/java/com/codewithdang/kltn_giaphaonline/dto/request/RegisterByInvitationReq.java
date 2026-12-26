@@ -5,15 +5,16 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 public record RegisterByInvitationReq(
-        @NotBlank(message = "FULL_NAME_REQUIRED")
+        @NotBlank(message = "{validation.fullName.required}")
         String fullName,
 
+        @NotBlank(message = "{validation.phone.required}")
         String phoneNumber,
 
-        @NotBlank(message = "PASSWORD_REQUIRED")
+        @NotBlank(message = "{validation.password.required}")
         String password,
 
-        @NotBlank(message = "CONFIRM_PASSWORD_REQUIRED")
+        @NotBlank(message = "{validation.password.confirm.required}")
         String confirmPassword
 ) {
 }

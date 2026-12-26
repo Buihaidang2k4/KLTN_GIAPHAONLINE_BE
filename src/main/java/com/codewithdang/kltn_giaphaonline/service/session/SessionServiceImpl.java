@@ -1,5 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.service.session;
 
+import lombok.experimental.NonFinal;
+import org.springframework.beans.factory.annotation.Value;
 import com.codewithdang.kltn_giaphaonline.dto.response.UserSessionRes;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,11 @@ public class SessionServiceImpl implements SessionService {
     RedisTemplate<String, Object> redisTemplate;
 
     private static final String SESSION_PREFIX = "user_session:";
+    private static final String REVOKED_AT_PREFIX = "user_revoked_at:";
+
+    @NonFinal
+    @Value("${jwt.refreshable-duration}")
+    Long refreshDurationMillis;
 
     @Override
     public void saveSession(Long accountId, String jwtId, String email, String ipAddress, String userAgent, long ttlSeconds) {
@@ -53,6 +60,9 @@ public class SessionServiceImpl implements SessionService {
     @Override
     public void removeAllSessions(Long accountId) {
         if (accountId == null) return;
+        // Đánh dấu thời điểm thu hồi để refresh token cũ cũng hết dùng được
+        redisTemplate.opsForValue().set(REVOKED_AT_PREFIX + accountId, Instant.now().getEpochSecond(),
+                refreshDurationMillis, TimeUnit.MILLISECONDS);
         String pattern = SESSION_PREFIX + accountId + ":*";
         Set<String> keys = redisTemplate.keys(pattern);
         if (keys != null && !keys.isEmpty()) {
@@ -90,6 +100,12 @@ public class SessionServiceImpl implements SessionService {
             return b.getLoginAt().compareTo(a.getLoginAt());
         });
         return list;
+    }
+
+    @Override
+    public boolean isIssuedBeforeRevocation(Long accountId, Instant issuedAt) {
+        Object revokedAt = redisTemplate.opsForValue().get(REVOKED_AT_PREFIX + accountId);
+        return revokedAt instanceof Number seconds && issuedAt.getEpochSecond() < seconds.longValue();
     }
 
     private String buildSessionKey(Long accountId, String jwtId) {

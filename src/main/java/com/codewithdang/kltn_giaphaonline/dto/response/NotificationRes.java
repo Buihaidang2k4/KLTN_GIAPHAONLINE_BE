@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.NotificationType;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -17,7 +16,7 @@ public class NotificationRes {
     String recipientName;
     Long senderAccountId;
     String senderName;
-    NotificationType type;
+    Integer type;
     String title;
     String content;
     Boolean isRead;

@@ -1,13 +1,14 @@
 package com.codewithdang.kltn_giaphaonline.controller;
 
+import com.codewithdang.kltn_giaphaonline.utils.SecurityUtils;
+import com.codewithdang.kltn_giaphaonline.constants.OperatorConstants;
 import com.codewithdang.kltn_giaphaonline.config.annotation.OperatorAction;
 import com.codewithdang.kltn_giaphaonline.constants.ApiPath;
-import com.codewithdang.kltn_giaphaonline.constants.MessageConstantsVi;
+import com.codewithdang.kltn_giaphaonline.constants.MessageKeys;
 import com.codewithdang.kltn_giaphaonline.dto.request.FamilyReq;
 import com.codewithdang.kltn_giaphaonline.dto.response.ApiResponse;
 import com.codewithdang.kltn_giaphaonline.dto.response.FamilyRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.PageResponse;
-import com.codewithdang.kltn_giaphaonline.enums.CommonEnums;
 import com.codewithdang.kltn_giaphaonline.service.family.FamilyService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,6 @@ import lombok.experimental.FieldDefaults;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,15 +24,16 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping(ApiPath.Family.BASE)
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class FamilyController {
+    SecurityUtils securityUtils;
     FamilyService familyService;
 
-    @OperatorAction(CommonEnums.Operator.CREATE)
+    @OperatorAction(OperatorConstants.CREATE)
     @PostMapping
     public ResponseEntity<ApiResponse<FamilyRes>> createFamily(@RequestBody FamilyReq familyRequest) {
-        return ResponseEntity.ok(ApiResponse.success(201, MessageConstantsVi.Family.CREATE_FAMILY_SUCCESS, familyService.createFamily(familyRequest)));
+        return ResponseEntity.ok(ApiResponse.success(201, MessageKeys.Family.CREATE_FAMILY_SUCCESS, familyService.createFamilyByCurrentAccount(familyRequest)));
     }
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<FamilyRes>>> getAllFamilies(
             @PageableDefault(
@@ -40,10 +41,10 @@ public class FamilyController {
                     direction = Sort.Direction.DESC
             ) Pageable pageable
     ) {
-        return ResponseEntity.ok(ApiResponse.success(200, MessageConstantsVi.Family.GET_FAMILY_SUCCESS, familyService.getFamilies(pageable)));
+        return ResponseEntity.ok(ApiResponse.success(200, MessageKeys.Family.GET_FAMILY_SUCCESS, familyService.getFamilies(pageable, securityUtils.getCurrentRoles())));
     }
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping(ApiPath.Family.CURRENT_ACCOUNT)
     public ResponseEntity<ApiResponse<PageResponse<FamilyRes>>> getAllFamiliesCurrentAccount(
             @PageableDefault(
@@ -51,20 +52,19 @@ public class FamilyController {
                     direction = Sort.Direction.DESC
             ) Pageable pageable
     ) {
-        return ResponseEntity.ok(ApiResponse.success(200, MessageConstantsVi.Family.GET_FAMILY_SUCCESS, familyService.getFamiliesByCurrentAccount(pageable)));
+        return ResponseEntity.ok(ApiResponse.success(200, MessageKeys.Family.GET_FAMILY_SUCCESS, familyService.getFamiliesByCurrentAccount(pageable)));
     }
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping(ApiPath.Family.BY_ID)
-    public ResponseEntity<FamilyRes> getFamilyById(@PathVariable Long id) {
-        FamilyRes familyResponse = familyService.getFamilyById(id);
-        return new ResponseEntity<>(familyResponse, HttpStatus.OK);
+    public ResponseEntity<ApiResponse<FamilyRes>> getFamilyById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(200, MessageKeys.Family.GET_FAMILY_SUCCESS, familyService.getFamilyById(id)));
     }
 
-    @OperatorAction(CommonEnums.Operator.DELETE)
+    @OperatorAction(OperatorConstants.DELETE)
     @DeleteMapping(ApiPath.Family.BY_ID)
     public ResponseEntity<ApiResponse<Void>> deleteFamily(@PathVariable Long id) {
         familyService.deleteFamilyById(id);
-        return new ResponseEntity<>(HttpStatus.NO_CONTENT).ok(ApiResponse.success(200, MessageConstantsVi.Family.DELETE_FAMILY_SUCCESS, null));
+        return ResponseEntity.ok(ApiResponse.success(200, MessageKeys.Family.DELETE_FAMILY_SUCCESS, null));
     }
 }

@@ -2,7 +2,6 @@ package com.codewithdang.kltn_giaphaonline.service.album;
 
 import com.codewithdang.kltn_giaphaonline.dto.response.AlbumMediaRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.PageResponse;
-import com.codewithdang.kltn_giaphaonline.enums.MediaType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -17,7 +16,7 @@ public interface AlbumMediaService {
 
     List<AlbumMediaRes> uploadMultiple(Long albumId, List<MultipartFile> files);
 
-    PageResponse<AlbumMediaRes> getAlbumMediaByAlbumId(Long albumId, MediaType mediaType, Pageable pageable);
+    PageResponse<AlbumMediaRes> getAlbumMediaByAlbumId(Long albumId, Integer mediaType, Pageable pageable);
 
     void deleteMedia(Long mediaId);
 }

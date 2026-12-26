@@ -11,14 +11,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "ceremony_timeline")
+@Table(name = "ceremony_timeline", indexes = {
+        @Index(name = "idx_timeline_ceremony", columnList = "ceremony_id")
+})
 @Getter
 @Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class CeremonyTimeline {
+public class CeremonyTimeline extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,11 +47,7 @@ public class CeremonyTimeline {
     @Column(name = "updated_at")
     Timestamp updatedAt;
 
-    @ManyToOne
-    @JoinColumn(name = "ceremony_id", referencedColumnName = "ceremony_id")
-    Ceremony ceremony;
+    @Column(name = "ceremony_id")
+    Long ceremonyId;
 
-    @Builder.Default
-    @OneToMany(mappedBy = "timeline", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<CeremonyTimelinePreparation> preparations = new ArrayList<>();
 }

@@ -1,14 +1,14 @@
 package com.codewithdang.kltn_giaphaonline.controller;
 
+import com.codewithdang.kltn_giaphaonline.constants.OperatorConstants;
 import com.codewithdang.kltn_giaphaonline.config.annotation.OperatorAction;
 import com.codewithdang.kltn_giaphaonline.constants.ApiPath;
-import com.codewithdang.kltn_giaphaonline.constants.MessageConstantsVi;
+import com.codewithdang.kltn_giaphaonline.constants.MessageKeys;
 import com.codewithdang.kltn_giaphaonline.dto.request.CreateFamilyInvitationReq;
 import com.codewithdang.kltn_giaphaonline.dto.response.ApiResponse;
 import com.codewithdang.kltn_giaphaonline.dto.response.InviteInvitationMemberRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.PageResponse;
-import com.codewithdang.kltn_giaphaonline.enums.CommonEnums;
-import com.codewithdang.kltn_giaphaonline.service.family_invitation.FamilyInvitationService;
+import com.codewithdang.kltn_giaphaonline.service.invitation.FamilyInvitationService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.AccessLevel;
@@ -29,7 +29,7 @@ public class FamilyInvitationController {
 
     FamilyInvitationService familyInvitationService;
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping(ApiPath.FamilyInvitation.SENT)
     public ResponseEntity<ApiResponse<PageResponse<InviteInvitationMemberRes>>> getSentInvitations(
             @PageableDefault(
@@ -39,11 +39,11 @@ public class FamilyInvitationController {
 
     ) {
         return ResponseEntity.ok(
-                ApiResponse.success(200, MessageConstantsVi.FamilyInvitation.GET_MY_INVITATION_SENT_SUCCESS,
+                ApiResponse.success(200, MessageKeys.FamilyInvitation.GET_MY_INVITATION_SENT_SUCCESS,
                         familyInvitationService.getMyInvitationsSent(pageable)));
     }
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping(ApiPath.FamilyInvitation.RECEIVED)
     public ResponseEntity<ApiResponse<PageResponse<InviteInvitationMemberRes>>> receivedInvitation(
             @PageableDefault(
@@ -52,11 +52,11 @@ public class FamilyInvitationController {
             ) Pageable pageable
     ) {
         return ResponseEntity.ok(
-                ApiResponse.success(200, MessageConstantsVi.FamilyInvitation.GET_MY_INVITATION_RECEIVED_SUCCESS,
+                ApiResponse.success(200, MessageKeys.FamilyInvitation.GET_MY_INVITATION_RECEIVED_SUCCESS,
                         familyInvitationService.getMyInvitationsReceived(pageable)));
     }
 
-    @OperatorAction(CommonEnums.Operator.CREATE)
+    @OperatorAction(OperatorConstants.CREATE)
     @PostMapping(ApiPath.FamilyInvitation.INVITE)
     public ResponseEntity<ApiResponse<InviteInvitationMemberRes>> inviteMember(
             @PathVariable Long familyId,
@@ -65,13 +65,13 @@ public class FamilyInvitationController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         200,
-                        MessageConstantsVi.FamilyInvitation.INVITE_MEMBER_SUCCESS,
+                        MessageKeys.FamilyInvitation.INVITE_MEMBER_SUCCESS,
                         familyInvitationService.inviteMember(familyId, request)
                 )
         );
     }
 
-    @OperatorAction(CommonEnums.Operator.UPDATE)
+    @OperatorAction(OperatorConstants.UPDATE)
     @PostMapping(ApiPath.FamilyInvitation.ACCEPT)
     public ResponseEntity<ApiResponse<Void>> acceptInvitation(
             @PathVariable String token
@@ -79,11 +79,11 @@ public class FamilyInvitationController {
         familyInvitationService.acceptInvitation(token);
 
         return ResponseEntity.ok(
-                ApiResponse.success(200, MessageConstantsVi.FamilyInvitation.ACCEPT_INVITATION_SUCCESS, null)
+                ApiResponse.success(200, MessageKeys.FamilyInvitation.ACCEPT_INVITATION_SUCCESS, null)
         );
     }
 
-    @OperatorAction(CommonEnums.Operator.UPDATE)
+    @OperatorAction(OperatorConstants.UPDATE)
     @PostMapping(ApiPath.FamilyInvitation.REJECT)
     public ResponseEntity<ApiResponse<Void>> rejectInvitation(
             @PathVariable String token
@@ -91,11 +91,11 @@ public class FamilyInvitationController {
         familyInvitationService.rejectInvitation(token);
 
         return ResponseEntity.ok(
-                ApiResponse.success(200, MessageConstantsVi.FamilyInvitation.REJECT_INVITATION_SUCCESS, null)
+                ApiResponse.success(200, MessageKeys.FamilyInvitation.REJECT_INVITATION_SUCCESS, null)
         );
     }
 
-    @OperatorAction(CommonEnums.Operator.CANCEL)
+    @OperatorAction(OperatorConstants.CANCEL)
     @PostMapping(ApiPath.FamilyInvitation.CANCEL)
     public ResponseEntity<ApiResponse<Void>> cancelInvitation(
             @PathVariable Long invitationId
@@ -103,7 +103,7 @@ public class FamilyInvitationController {
         familyInvitationService.cancelInvitation(invitationId);
 
         return ResponseEntity.ok(
-                ApiResponse.success(200, MessageConstantsVi.FamilyInvitation.CANCEL_INVITATION_SUCCESS, null)
+                ApiResponse.success(200, MessageKeys.FamilyInvitation.CANCEL_INVITATION_SUCCESS, null)
         );
     }
 }

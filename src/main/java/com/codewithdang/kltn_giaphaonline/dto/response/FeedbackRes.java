@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.FeedbackStatus;
-import com.codewithdang.kltn_giaphaonline.enums.FeedbackType;
 import lombok.Builder;
 import lombok.Data;
 
@@ -12,10 +10,10 @@ import java.time.LocalDateTime;
 public class FeedbackRes {
     Long feedbackId;
     String email;
-    FeedbackType type;
+    Integer type;
     String subject;
     String content;
-    FeedbackStatus status;
+    Integer status;
     String adminResponse;
     LocalDateTime createdAt;
     LocalDateTime resolvedAt;

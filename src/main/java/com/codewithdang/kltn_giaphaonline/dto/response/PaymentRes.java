@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.PaymentProvider;
-import com.codewithdang.kltn_giaphaonline.enums.PaymentStatus;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -23,10 +21,10 @@ public class PaymentRes {
     Long familySubscriptionId;
     BigDecimal amount;
     String currency;
-    PaymentProvider provider;
+    Integer provider;
     String providerTransactionId;
     String merchantTransactionId;
-    PaymentStatus status;
+    Integer status;
     String bankCode;
     String bankTransactionNo;
     String failureReason;

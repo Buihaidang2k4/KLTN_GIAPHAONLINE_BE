@@ -21,4 +21,8 @@ public class VNPayConfig {
 
     @Value("${payment.vnPay.version}")
     String vnp_Version;
+
+    /** API truy vấn giao dịch (querydr). */
+    @Value("${payment.vnPay.apiUrl}")
+    String vnp_ApiUrl;
 }

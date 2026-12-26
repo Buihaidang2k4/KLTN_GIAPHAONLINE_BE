@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.NotificationType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -9,37 +8,38 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "notifications")
+@Table(name = "notifications", indexes = {
+        @Index(name = "idx_notification_recipient_read", columnList = "recipient_account_id, is_read"),
+        @Index(name = "idx_notification_recipient_created", columnList = "recipient_account_id, created_at")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class Notification {
+public class Notification extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "notification_id")
     Long notificationId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "recipient_account_id", nullable = false)
-    Account recipient; // Người nhận
+    @Column(name = "recipient_account_id", nullable = false)
+    Long recipientAccountId; // Người nhận
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "sender_account_id")
-    Account sender;
+    @Column(name = "sender_account_id")
+    Long senderAccountId;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 50)
-    NotificationType type;
+    Integer type;
 
     @Column(name = "title", nullable = false, length = 255)
     String title;
 
     @Column(name = "content", columnDefinition = "text")
     String content;
+
 
     @Builder.Default
     @Column(name = "is_read", nullable = false)

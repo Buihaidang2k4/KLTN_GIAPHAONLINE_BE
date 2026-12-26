@@ -25,7 +25,7 @@ public class SubscriptionPlanRes {
     Integer maxAdmin;
     Integer maxStorageMb;
     Integer durationMonth;
-    Boolean isActive;
+    Integer isActive;
     Instant createdAt;
     Instant updatedAt;
 }

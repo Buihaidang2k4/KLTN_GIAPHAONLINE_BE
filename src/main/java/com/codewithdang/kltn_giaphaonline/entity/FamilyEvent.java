@@ -1,9 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.CalendarType;
-import com.codewithdang.kltn_giaphaonline.enums.FamilyEventStatus;
-import com.codewithdang.kltn_giaphaonline.enums.ReminderEventType;
-import com.codewithdang.kltn_giaphaonline.enums.RepeatType;
+import com.codewithdang.kltn_giaphaonline.constants.StatusConstants;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
@@ -16,27 +13,33 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 @Entity
-@Table(name = "family_events")
+@Table(name = "family_events", indexes = {
+        @Index(name = "idx_event_family", columnList = "family_id"),
+        @Index(name = "idx_event_person", columnList = "person_id"),
+        @Index(name = "idx_event_next_date", columnList = "next_occurrence_date")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class FamilyEvent {
+public class FamilyEvent extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "family_event_id")
     Long familyEventId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "family_id", nullable = false)
-    Family family;
+    @Column(name = "family_id", nullable = false)
+    Long familyId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by_account_id", nullable = false)
-    Account createdByAccount;
+    @Column(name = "created_by_account_id", nullable = false)
+    Long createdByAccountId;
+
+    /** Sự kiện giỗ do hệ thống tạo cho người này; {@code null} là sự kiện tạo tay. */
+    @Column(name = "person_id")
+    Long personId;
 
     @Column(name = "event_name")
     String eventName;
@@ -59,17 +62,14 @@ public class FamilyEvent {
     @Column(name = "next_occurrence_date")
     LocalDate nextOccurrenceDate;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "calendar_type", length = 20)
-    CalendarType calendarType;
+    Integer calendarType;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "repeat_type", length = 20)
-    RepeatType repeatType;
+    Integer repeatType;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "reminder_type", length = 20)
-    ReminderEventType reminderType;
+    Integer reminderType;
 
     // Lưu địa danh hành chính hoặc tên gợi nhớ.
     @Column(name = "location", length = 500)
@@ -82,9 +82,8 @@ public class FamilyEvent {
     @Column(name = "note", length = 500)
     String note;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
-    FamilyEventStatus status;
+    Integer status;
 
     @CreationTimestamp
     @Column(name = "created_at")
@@ -93,4 +92,9 @@ public class FamilyEvent {
     @UpdateTimestamp
     @Column(name = "updated_at")
     Instant updatedAt;
+
+    @Override
+    protected Boolean lifecycleActive() {
+        return status != StatusConstants.FamilyEvent.INACTIVE;
+    }
 }

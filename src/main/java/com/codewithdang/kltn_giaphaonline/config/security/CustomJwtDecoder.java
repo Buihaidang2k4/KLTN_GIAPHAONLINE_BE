@@ -1,6 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.config.security;
 
-import com.codewithdang.kltn_giaphaonline.service.revoked_token.RevokedTokenService;
+import com.codewithdang.kltn_giaphaonline.service.revokedtoken.RevokedTokenService;
 import com.codewithdang.kltn_giaphaonline.service.session.SessionService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +37,7 @@ public class CustomJwtDecoder implements JwtDecoder {
                 .build();
     }
 
+    /** Giải mã access token và từ chối token đã bị thu hồi hoặc thuộc phiên đăng nhập không còn hiệu lực. */
     @Override
     public Jwt decode(String token) throws JwtException {
         try {

@@ -11,11 +11,11 @@ import java.util.List;
 @Data
 @Builder
 public class CeremonyTimelineReq {
-    @NotBlank(message = "STEP_NAME_REQUIRED")
-    @Size(max = 255, message = "STEP_NAME_TOO_LONG")
+    @NotBlank(message = "{validation.step.name.required}")
+    @Size(max = 255, message = "{validation.step.name.tooLong}")
     String stepName;
 
-    @Size(max = 500, message = "DESCRIPTION_TOO_LONG")
+    @Size(max = 500, message = "{validation.description.tooLong}")
     String stepDescription;
 
     String stepGuideline;

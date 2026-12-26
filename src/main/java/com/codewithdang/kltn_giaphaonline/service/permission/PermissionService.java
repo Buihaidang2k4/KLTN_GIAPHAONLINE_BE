@@ -1,5 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.service.permission;
 
+import com.codewithdang.kltn_giaphaonline.dto.response.RoleDTO;
 import com.codewithdang.kltn_giaphaonline.dto.request.CreatePermissionReq;
 import com.codewithdang.kltn_giaphaonline.dto.request.UpdatePermissionReq;
 import com.codewithdang.kltn_giaphaonline.dto.response.PageResponse;
@@ -10,17 +11,17 @@ import org.springframework.data.domain.Pageable;
 import java.util.List;
 
 public interface PermissionService {
-    Permission createPermission(CreatePermissionReq req);
+    Permission createPermission(CreatePermissionReq req, List<RoleDTO> roles);
 
-    Permission updatePermission(String permissionName, UpdatePermissionReq req);
+    Permission updatePermission(String permissionName, UpdatePermissionReq req, List<RoleDTO> roles);
 
-    void deletePermission(String permissionName);
+    void deletePermission(String permissionName, List<RoleDTO> roles);
 
     List<Permission> getPermissions();
 
-    PageResponse<PermissionRes> getAllPaged(String keyword, String scopeType, Pageable pageable);
+    PageResponse<PermissionRes> getAllPaged(String keyword, Integer scopeType, Pageable pageable);
 
-    List<PermissionRes> getAllByScopeType(String scopeType);
+    List<PermissionRes> getAllByScopeType(Integer scopeType);
 
     Permission getPermission(String permissionName);
 }

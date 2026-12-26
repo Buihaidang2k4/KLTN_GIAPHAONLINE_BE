@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -17,7 +16,9 @@ import java.util.Map;
                 @Index(name = "idx_audit_actor", columnList = "actor_account_id"),
                 @Index(name = "idx_audit_action", columnList = "action"),
                 @Index(name = "idx_audit_entity_type", columnList = "entity_type"),
-                @Index(name = "idx_audit_created_at", columnList = "created_at")
+                @Index(name = "idx_audit_created_at", columnList = "created_at"),
+                @Index(name = "idx_audit_family_created", columnList = "family_id, created_at"),
+                @Index(name = "idx_audit_entity", columnList = "entity_type, entity_id")
         }
 )
 @Getter
@@ -26,16 +27,15 @@ import java.util.Map;
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class AuditLog {
+public class AuditLog extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "audit_id")
     Long auditId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "actor_account_id")
-    Account actor;
+    @Column(name = "actor_account_id")
+    Long actorAccountId;
 
     @Column(name = "family_id")
     Long familyId;

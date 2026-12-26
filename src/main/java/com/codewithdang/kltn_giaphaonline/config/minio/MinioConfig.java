@@ -27,12 +27,9 @@ public class MinioConfig {
 
         try {
             client.listBuckets();
-            log.info("Connected MinIO Successfully");
-            log.error("MinIO URL: {}", url);
-            log.error("MinIO Access Key: {}", accessKey);
+            log.info("Connected to MinIO at {}", url);
         } catch (Exception e) {
-            log.error("Cannot connect MinIO", e);
-            log.error("MinIO URL: {}", url);
+            log.error("Cannot connect to MinIO at {}", url, e);
         }
 
         return client;

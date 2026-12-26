@@ -13,13 +13,13 @@ import lombok.experimental.FieldDefaults;
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class CeremonyReq {
-    @NotBlank(message = "CEREMONY_TYPE_REQUIRED")
+    @NotBlank(message = "{validation.ceremony.type.required}")
     String ceremonyType;
 
-    @NotBlank(message = "CEREMONY_NAME_REQUIRED")
-    @Size(min = 3, max = 255, message = "CEREMONY_NAME_INVALID_LENGTH")
+    @NotBlank(message = "{validation.ceremony.name.required}")
+    @Size(min = 3, max = 255, message = "{validation.ceremony.name.length}")
     String ceremonyName;
 
-    @Size(max = 1000, message = "DESCRIPTION_TOO_LONG")
+    @Size(max = 1000, message = "{validation.description.tooLong}")
     String description;
 }

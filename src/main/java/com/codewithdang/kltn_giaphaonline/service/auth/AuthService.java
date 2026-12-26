@@ -24,13 +24,7 @@ public interface AuthService {
 
     void refreshToken(HttpServletRequest request, HttpServletResponse response) throws ParseException, JOSEException;
 
-    void forgotPasswordSendOTP(String email, String requestIp);
-
-    void resendOTPForgotPassword(String email, String requestIp);
-
-    void verifyForgotPasswordOtpHash(String otp);
-
-    void resetPasswordWithOtp(ResetPasswordReq req);
+    void resetPassword(ResetPasswordReq req);
 
     IntrospectRes introspect(String token) throws ParseException, JOSEException;
 

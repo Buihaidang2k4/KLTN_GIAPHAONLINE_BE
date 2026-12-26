@@ -15,13 +15,13 @@ import org.springframework.web.multipart.MultipartFile;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class CreateArticleCategoryReq {
 
-    @NotBlank(message = "Tên danh mục không được để trống")
-    @Size(min = 2, max = 100, message = "Tên danh mục phải từ 2 đến 100 ký tự")
+    @NotBlank(message = "{validation.category.name.required}")
+    @Size(min = 2, max = 100, message = "{validation.category.name.length}")
     String name;
 
     String description;
 
-    @NotNull(message = "Thứ tự hiển thị không được để trống")
-    @Min(value = 0, message = "Thứ tự hiển thị không được là số âm")
+    @NotNull(message = "{validation.displayOrder.required}")
+    @Min(value = 0, message = "{validation.displayOrder.min}")
     Integer displayOrder;
 }

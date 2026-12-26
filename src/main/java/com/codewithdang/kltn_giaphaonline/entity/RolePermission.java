@@ -4,26 +4,27 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+/** Quyền thuộc về một vai trò. */
 @Entity
-@Table(name = "role_permissions")
+@Table(name = "role_permissions",
+        uniqueConstraints = @UniqueConstraint(name = "uk_role_permission", columnNames = {"role_name", "permission_name"}),
+        indexes = @Index(name = "idx_role_permission_permission", columnList = "permission_name"))
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class RolePermission {
+public class RolePermission extends BaseEntity {
 
-    @EmbeddedId
-    RolePermissionId id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    Long id;
 
-    @MapsId("roleName")
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "role_name",nullable = false)
-    Role role;
+    @Column(name = "role_name", nullable = false)
+    String roleName;
 
-    @MapsId("permissionName")
-    @ManyToOne(fetch = FetchType.LAZY,optional = false)
-    @JoinColumn(name = "permission_name",nullable = false)
-    Permission permission;
+    @Column(name = "permission_name", nullable = false)
+    String permissionName;
 }

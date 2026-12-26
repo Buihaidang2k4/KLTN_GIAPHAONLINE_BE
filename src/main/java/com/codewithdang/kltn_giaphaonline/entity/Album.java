@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -10,27 +9,27 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "albums")
+@Table(name = "albums", indexes = {
+        @Index(name = "idx_album_family", columnList = "family_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class Album {
+public class Album extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "album_id")
     Long albumId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "family_id", nullable = false)
-    Family family;
+    @Column(name = "family_id", nullable = false)
+    Long familyId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by_account_id", nullable = false)
-    Account createdByAccount;
+    @Column(name = "created_by_account_id", nullable = false)
+    Long createdByAccountId;
 
     @Column(name = "title", length = 255, nullable = false)
     String title;

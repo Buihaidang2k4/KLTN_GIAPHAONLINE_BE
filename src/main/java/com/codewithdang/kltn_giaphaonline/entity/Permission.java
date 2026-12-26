@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.RoleScopeType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -16,19 +15,15 @@ import java.util.Set;
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class Permission {
+public class Permission extends BaseEntity {
 
     @Id
     @Column(name = "name", length = 100)
     String name;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "scope_type", nullable = false)
-    RoleScopeType scopeType;
+    Integer scopeType;
 
     String description;
 
-    @Builder.Default
-    @OneToMany(mappedBy = "permission", fetch = FetchType.LAZY)
-    Set<RolePermission> rolePermissions = new HashSet<>();
 }

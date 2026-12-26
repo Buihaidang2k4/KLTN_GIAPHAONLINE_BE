@@ -17,7 +17,7 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class ArticleCategory {
+public class ArticleCategory extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,7 +39,4 @@ public class ArticleCategory {
     @Column(name = "created_at", updatable = false)
     Instant createdAt;
 
-    @Builder.Default
-    @OneToMany(mappedBy = "articleCategory")
-    List<Article> articles = new ArrayList<>();
 }

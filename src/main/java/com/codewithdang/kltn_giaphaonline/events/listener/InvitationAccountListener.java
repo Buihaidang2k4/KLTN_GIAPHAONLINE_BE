@@ -2,27 +2,25 @@ package com.codewithdang.kltn_giaphaonline.events.listener;
 
 import com.codewithdang.kltn_giaphaonline.config.fe.FrontendProperties;
 import com.codewithdang.kltn_giaphaonline.dto.request.email.EmailInvitationAccount;
-import com.codewithdang.kltn_giaphaonline.events.producer.EmailProducer;
+import com.codewithdang.kltn_giaphaonline.service.email.EmailOutboxService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.util.UriComponentsBuilder;
 
 @Component
-@Slf4j
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class InvitationAccountListener {
 
-    EmailProducer emailProducer;
+    EmailOutboxService emailOutboxService;
     FrontendProperties frontendProperties;
 
-    // The event only begins after the transaction is complete.
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // BEFORE_COMMIT: phiếu gửi mail được lưu cùng transaction với lời mời.
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handle(EmailInvitationAccount event) {
         String invitationLink = UriComponentsBuilder
                 .fromHttpUrl(frontendProperties.getBaseUrl()) // url
@@ -41,7 +39,11 @@ public class InvitationAccountListener {
                 .expiryHours(event.getExpiryHours())
                 .build();
 
-        log.info("================ Invitation account received: {}", invitationAccount.getFamilyName());
-        emailProducer.sendEmail(invitationAccount);
+        // Mail mời hết hạn cùng lúc với lời mời.
+        if (event.getExpiryHours() != null) {
+            emailOutboxService.enqueue(invitationAccount, event.getExpiryHours());
+        } else {
+            emailOutboxService.enqueue(invitationAccount);
+        }
     }
 }

@@ -1,5 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.events.consumer.handler;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import com.codewithdang.kltn_giaphaonline.dto.request.email.EmailInvitationAccount;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -11,6 +13,10 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 @Slf4j
 public class EmailInvitationAccountHandler extends AbstractEmailHandler<EmailInvitationAccount> {
 
+    private static final DateTimeFormatter EXPIRY_FORMAT =
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+
     public EmailInvitationAccountHandler(JavaMailSender mailSender, SpringTemplateEngine templateEngine) {
         super(mailSender, templateEngine);
     }
@@ -19,17 +25,12 @@ public class EmailInvitationAccountHandler extends AbstractEmailHandler<EmailInv
     public void handle(EmailInvitationAccount email) throws Exception {
 
         Context context = new Context();
-        context.setVariable("fullName", email.getSenderFullName());
+        context.setVariable("senderFullName", email.getSenderFullName());
         context.setVariable("familyName", email.getFamilyName());
         context.setVariable("invitationLink", email.getInvitationToken());
-        context.setVariable("expiryHours", email.getExpiryHours());
-        context.setVariable("personalMessage", email.getPersonalMessage());
+        context.setVariable("expiryTime", email.getExpiryHours() == null ? "" : EXPIRY_FORMAT.format(email.getExpiryHours()));
+        context.setVariable("message", email.getPersonalMessage());
 
-        sendHtml(
-                email.getToEmail(),
-                email.getSubject(),
-                "email/invitation-account",
-                context
-        );
+        sendHtml(email, "email/invitation-account", context);
     }
 }

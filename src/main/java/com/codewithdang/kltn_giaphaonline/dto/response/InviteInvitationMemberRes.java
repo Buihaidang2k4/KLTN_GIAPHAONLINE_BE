@@ -17,8 +17,10 @@ public class InviteInvitationMemberRes {
     String invitedEmail;
     Long invitedByAccountId;
     String invitedByEmail;
-    String invitationStatus;
+    Integer invitationStatus;
     String inviteToken;
+    /** Link đăng ký để người mời tự gửi; chỉ có khi người được mời chưa có tài khoản. */
+    String inviteLink;
     String message;
     Instant createdAt;
     Instant expiredAt;

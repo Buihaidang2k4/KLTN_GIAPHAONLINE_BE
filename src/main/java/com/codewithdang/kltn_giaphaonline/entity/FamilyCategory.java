@@ -9,22 +9,23 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "family_categories")
+@Table(name = "family_categories", indexes = {
+        @Index(name = "idx_family_category_family", columnList = "family_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class FamilyCategory {
+public class FamilyCategory extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "family_category_id")
     Long familyCategoryId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "owner_id")
-    Account owner;
+    @Column(name = "owner_id")
+    Long ownerAccountId;
 
     @Column(name = "family_name")
     String familyName;
@@ -54,7 +55,6 @@ public class FamilyCategory {
     @Column(name = "updated_at")
     Instant updatedAt;
 
-    @ManyToOne
-    @JoinColumn(name = "family_id", referencedColumnName = "family_id")
-    Family family;
+    @Column(name = "family_id")
+    Long familyId;
 }

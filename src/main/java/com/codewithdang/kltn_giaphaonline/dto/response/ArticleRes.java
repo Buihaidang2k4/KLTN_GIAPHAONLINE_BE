@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.ArticleContentFormat;
-import com.codewithdang.kltn_giaphaonline.enums.ArticleStatus;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -23,8 +21,8 @@ public class ArticleRes {
     Boolean isFeatured;
     String metaTitle;
     String metaDescription;
-    ArticleContentFormat contentFormat;
-    ArticleStatus status;
+    Integer contentFormat;
+    Integer status;
     Instant publishedAt;
     Instant createdAt;
     Instant updatedAt;

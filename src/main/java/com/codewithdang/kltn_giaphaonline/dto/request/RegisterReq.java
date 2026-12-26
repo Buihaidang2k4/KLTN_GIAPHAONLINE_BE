@@ -6,29 +6,29 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record RegisterReq(
-        @NotBlank(message = "Email không được để trống")
-        @Email(message = "Email không đúng định dạng")
+        @NotBlank(message = "{validation.email.required}")
+        @Email(message = "{validation.email.invalid}")
         String email,
 
-        @NotBlank(message = "Số điện thoại không được để trống")
+        @NotBlank(message = "{validation.phone.required}")
         @Pattern(
                 regexp = "^(0|\\+84)[0-9]{9,10}$",
-                message = "Số điện thoại không hợp lệ"
+                message = "{validation.phone.invalid}"
         )
         String phoneNumber,
 
-        @NotBlank(message = "FamilyName không được để trống")
+        @NotBlank(message = "{validation.family.name.required}")
         String familyName,
 
-        @NotBlank(message = "Họ tên không được để trống")
-        @Size(min = 2, max = 50, message = "Họ tên từ 2 đến 50 ký tự")
+        @NotBlank(message = "{validation.fullName.required}")
+        @Size(min = 2, max = 50, message = "{validation.fullName.length}")
         String fullName,
 
-        @NotBlank(message = "Mật khẩu không được để trống")
-        @Size(min = 8, message = "Mật khẩu phải có ít nhất 8 ký tự")
+        @NotBlank(message = "{validation.password.required}")
+        @Size(min = 8, message = "{validation.password.minLength}")
         String password,
 
-        @NotBlank(message = "Xác nhận mật khẩu không được để trống")
+        @NotBlank(message = "{validation.password.confirm.required}")
         String confirmPassword
 ) {
 }

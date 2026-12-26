@@ -1,6 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.dto.request;
 
-import com.codewithdang.kltn_giaphaonline.enums.AchievementType;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -10,13 +11,14 @@ import java.time.LocalDate;
 @Data
 public class FamilyAchievementReq {
 
-    @NotBlank(message = "Tên người không được để trống")
+    @NotBlank(message = "{validation.achievement.person.required}")
     String personName;
 
-    @NotNull(message = "Loại thành tích không được để trống")
-    AchievementType achievementType;
+    @NotNull(message = "{validation.achievement.type.required}")
+    @Min(1) @Max(5)
+    Integer achievementType;
 
-    @NotBlank(message = "Tên thành tích không được để trống")
+    @NotBlank(message = "{validation.achievement.name.required}")
     String name;
 
     String rank;

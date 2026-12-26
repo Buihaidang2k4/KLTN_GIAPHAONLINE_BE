@@ -14,7 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UpdateArticleCategoryReq {
 
-    @Size(max = 255, message = "CATEGORY_NAME_TOO_LONG")
+    @Size(max = 255, message = "{validation.category.name.tooLong}")
     String name;
     String description;
     Integer displayOrder;

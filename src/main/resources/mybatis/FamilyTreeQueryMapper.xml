@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.codewithdang.kltn_giaphaonline.repository.query.FamilyTreeQueryMapper">
+
+    <sql id="branchMemberIds">
+        SELECT person_id FROM persons WHERE family_category_id = #{categoryId}
+    </sql>
+
+    <select id="selectTreePersons" resultType="com.codewithdang.kltn_giaphaonline.repository.query.TreePersonRow">
+        WITH members AS (<include refid="branchMemberIds"/>),
+             tree_ids AS (SELECT person_id
+                          FROM members
+                          UNION
+                          SELECT r.partner_id
+                          FROM person_relationships r
+                                   JOIN members mb ON mb.person_id = r.person_id
+                          UNION
+                          SELECT r.person_id
+                          FROM person_relationships r
+                                   JOIN members mb ON mb.person_id = r.partner_id)
+        SELECT p.person_id,
+               p.father_id,
+               fa.full_name AS father_name,
+               p.mother_id,
+               mo.full_name AS mother_name,
+               p.generation,
+               p.full_name,
+               p.gender,
+               p.avatar_path,
+               p.biography,
+               p.phone_number,
+               p.birth_date,
+               p.death_date,
+               p.life_status,
+               p.origin_place,
+               p.place_of_residence,
+               p.birth_order,
+               p.child_type,
+               (p.grave_latitude IS NOT NULL OR p.grave_location IS NOT NULL
+                   OR p.grave_image_path IS NOT NULL) AS has_grave,
+               (SELECT MIN(e.next_occurrence_date)
+                FROM family_events e
+                WHERE e.person_id = p.person_id) AS memorial_date,
+               COALESCE(p.family_category_id = #{categoryId}, FALSE) AS in_family
+        FROM tree_ids t
+                 JOIN persons p ON p.person_id = t.person_id
+                 LEFT JOIN persons fa ON fa.person_id = p.father_id
+                 LEFT JOIN persons mo ON mo.person_id = p.mother_id
+    </select>
+
+    <select id="selectTreeRelations" resultType="com.codewithdang.kltn_giaphaonline.repository.query.TreeRelationRow">
+        WITH members AS (<include refid="branchMemberIds"/>)
+        SELECT r.person_id, r.partner_id, r.relation_type
+        FROM person_relationships r
+        WHERE r.person_id IN (SELECT person_id FROM members)
+           OR r.partner_id IN (SELECT person_id FROM members)
+        ORDER BY r.person_id, r.partner_id
+    </select>
+
+    <!-- UNION (không ALL) loại dòng trùng nên dữ liệu lỡ có vòng lặp vẫn dừng được -->
+    <select id="isSelfOrAncestor" resultType="boolean">
+        WITH RECURSIVE ancestors (person_id, father_id, mother_id) AS (
+            SELECT person_id, father_id, mother_id
+            FROM persons
+            WHERE person_id = #{personId}
+            UNION
+            SELECT p.person_id, p.father_id, p.mother_id
+            FROM persons p
+                     JOIN ancestors a ON p.person_id = a.father_id OR p.person_id = a.mother_id)
+        SELECT EXISTS (SELECT 1 FROM ancestors WHERE person_id = #{candidateId})
+    </select>
+</mapper>

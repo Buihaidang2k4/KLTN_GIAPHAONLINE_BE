@@ -1,5 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.service.tree.person;
 
+import com.codewithdang.kltn_giaphaonline.dto.request.ChildrenReq;
 import com.codewithdang.kltn_giaphaonline.dto.request.PersonReq;
 import com.codewithdang.kltn_giaphaonline.dto.response.FamilyTreeNodeRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.PersonRes;
@@ -23,6 +24,8 @@ public interface PersonService {
 
     // Thêm con cho personId, tự xác định fid/mid theo gender
     FamilyTreeNodeRes addChild(Long personId, PersonReq req);
+
+    List<Long> addChildren(Long personId, ChildrenReq req);
 
     // Xóa person, chỉ được xóa nếu không có con
     void deletePerson(Long personId);

@@ -1,6 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.AccountStatus;
+import com.codewithdang.kltn_giaphaonline.constants.StatusConstants;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -20,7 +20,7 @@ import java.util.Set;
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @Table(name = "accounts")
-public class Account {
+public class Account extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,9 +45,8 @@ public class Account {
     @Column(name = "password_hash", nullable = false)
     String passwordHash;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "account_status", nullable = false)
-    AccountStatus accountStatus;
+    Integer accountStatus;
 
     @Column(name = "lock_reason", columnDefinition = "TEXT")
     String lockReason;
@@ -66,15 +65,9 @@ public class Account {
     @Column(name = "deleted_at")
     LocalDateTime deletedAt;
 
-    @Builder.Default
-    @OneToMany(mappedBy = "account", fetch = FetchType.LAZY)
-    Set<AccountRole> accountRoles = new HashSet<>();
 
-    @Builder.Default
-    @OneToMany(mappedBy = "owner")
-    Set<Family> ownedFamilies = new LinkedHashSet<>();
-
-    @Builder.Default
-    @OneToMany(mappedBy = "account")
-    Set<FamilyMember> familyMemberships = new LinkedHashSet<>();
+    @Override
+    protected Boolean lifecycleActive() {
+        return accountStatus == StatusConstants.Account.ACTIVE;
+    }
 }

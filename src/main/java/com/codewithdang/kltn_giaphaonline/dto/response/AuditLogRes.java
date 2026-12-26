@@ -8,6 +8,8 @@ public record AuditLogRes(
         String actorEmail,
         Long familyId,
         String action,
+        /** Tên hành động theo ngôn ngữ của người xem; {@code action} là mã ổn định. */
+        String actionLabel,
         String entityType,
         String entityId,
         Map<String, Object> oldData,

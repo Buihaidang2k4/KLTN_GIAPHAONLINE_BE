@@ -1,9 +1,9 @@
 package com.codewithdang.kltn_giaphaonline.events.listener;
 
-import com.codewithdang.kltn_giaphaonline.config.fe.FrontendProperties;
+import com.codewithdang.kltn_giaphaonline.i18n.Messages;
 import com.codewithdang.kltn_giaphaonline.dto.event.UserRegisteredEvent;
 import com.codewithdang.kltn_giaphaonline.dto.request.email.EmailVerifyAccount;
-import com.codewithdang.kltn_giaphaonline.events.producer.EmailProducer;
+import com.codewithdang.kltn_giaphaonline.service.email.EmailOutboxService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -16,21 +16,18 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class UserRegisteredListener {
 
-    EmailProducer emailProducer;
+    EmailOutboxService emailOutboxService;
+    Messages messages;
 
-    // The event only begins after the transaction is complete.
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // BEFORE_COMMIT: phiếu gửi mail được lưu cùng transaction với tài khoản.
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handle(UserRegisteredEvent event) {
-
-
-        EmailVerifyAccount emailVerifyAccount =
+        emailOutboxService.enqueue(
                 EmailVerifyAccount.builder()
                         .toEmail(event.email())
                         .fullName(event.fullName())
-                        .subject("XÁC THỰC TÀI KHOẢN CỦA BẠN")
+                        .subject(messages.vi("email.verify.subject"))
                         .verifyUrl(event.verificationToken())
-                        .build();
-
-        emailProducer.sendEmail(emailVerifyAccount);
+                        .build());
     }
 }

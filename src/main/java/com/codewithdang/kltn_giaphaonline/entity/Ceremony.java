@@ -20,8 +20,10 @@ import java.util.Set;
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-@Table(name = "ceremonies")
-public class Ceremony {
+@Table(name = "ceremonies", indexes = {
+        @Index(name = "idx_ceremony_family", columnList = "family_id")
+})
+public class Ceremony extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,11 +53,7 @@ public class Ceremony {
     @Column(name = "updated_at")
     Timestamp updatedAt;
 
-    @ManyToOne
-    @JoinColumn(name = "family_id", referencedColumnName = "family_id")
-    Family family;
+    @Column(name = "family_id")
+    Long familyId;
 
-    @Builder.Default
-    @OneToMany(mappedBy = "ceremony", cascade = CascadeType.ALL, orphanRemoval = true)
-    Set<CeremonyTimeline> ceremonyTimeline = new LinkedHashSet<>();
 }

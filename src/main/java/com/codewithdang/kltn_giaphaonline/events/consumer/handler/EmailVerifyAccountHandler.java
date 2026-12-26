@@ -19,11 +19,6 @@ public class EmailVerifyAccountHandler extends AbstractEmailHandler<EmailVerifyA
         context.setVariable("fullName", email.getFullName());
         context.setVariable("verifyToken", email.getVerifyUrl());
 
-        sendHtml(
-                email.getToEmail(),
-                email.getSubject(),
-                "email/verify-account",
-                context
-        );
+        sendHtml(email, "email/verify-account", context);
     }
 }

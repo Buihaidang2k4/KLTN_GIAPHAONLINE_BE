@@ -7,7 +7,7 @@ import java.util.Set;
 @Builder
 public record RoleRes(
         String name,
-        String scopeType,
+        Integer scopeType,
         String description,
         Set<PermissionRes> permissions
 ) {

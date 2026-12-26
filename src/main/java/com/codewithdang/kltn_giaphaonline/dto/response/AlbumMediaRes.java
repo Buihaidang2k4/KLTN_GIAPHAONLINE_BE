@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.MediaType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,5 +20,5 @@ public class AlbumMediaRes {
     java.lang.String thumbnailUrl;
     java.lang.String mimeType;
     Long fileSizeBytes;
-    MediaType mediaType;
+    Integer mediaType;
 }

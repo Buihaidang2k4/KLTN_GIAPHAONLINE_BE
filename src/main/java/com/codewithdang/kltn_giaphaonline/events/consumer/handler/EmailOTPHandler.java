@@ -19,10 +19,6 @@ public class EmailOTPHandler extends AbstractEmailHandler<EmailOTP> {
         context.setVariable("fullName", email.getFullName());
         context.setVariable("otp", email.getOtp());
 
-        sendHtml(email.getToEmail(),
-                email.getSubject(),
-                "email/otp",
-                context
-        );
+        sendHtml(email, "email/otp", context);
     }
 }

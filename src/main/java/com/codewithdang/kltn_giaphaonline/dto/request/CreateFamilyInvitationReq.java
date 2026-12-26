@@ -11,11 +11,11 @@ import lombok.experimental.FieldDefaults;
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class CreateFamilyInvitationReq {
-    @Email(message = "Email không hợp lệ")
-    @NotBlank(message = "Email không được để trống")
+    @Email(message = "{validation.email.invalid}")
+    @NotBlank(message = "{validation.email.required}")
     String invitedEmail;
 
-    @NotBlank(message = "Role không được để trống")
+    @NotBlank(message = "{validation.role.required}")
     String roleName;
 
     String message;

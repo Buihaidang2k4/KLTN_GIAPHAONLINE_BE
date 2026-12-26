@@ -1,14 +1,15 @@
 package com.codewithdang.kltn_giaphaonline.controller;
 
+import com.codewithdang.kltn_giaphaonline.utils.SecurityUtils;
+import com.codewithdang.kltn_giaphaonline.constants.OperatorConstants;
 import com.codewithdang.kltn_giaphaonline.config.annotation.OperatorAction;
 import com.codewithdang.kltn_giaphaonline.constants.ApiPath;
-import com.codewithdang.kltn_giaphaonline.constants.MessageConstantsVi;
+import com.codewithdang.kltn_giaphaonline.constants.MessageKeys;
 import com.codewithdang.kltn_giaphaonline.dto.request.PostCategoryReq;
 import com.codewithdang.kltn_giaphaonline.dto.response.ApiResponse;
 import com.codewithdang.kltn_giaphaonline.dto.response.FamilyPostCategoryRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.PageResponse;
-import com.codewithdang.kltn_giaphaonline.enums.CommonEnums;
-import com.codewithdang.kltn_giaphaonline.service.family_post.FamilyPostCategoryService;
+import com.codewithdang.kltn_giaphaonline.service.post.FamilyPostCategoryService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -24,9 +25,10 @@ import org.springframework.web.bind.annotation.*;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class FamilyPostCategoryController {
 
+    SecurityUtils securityUtils;
     FamilyPostCategoryService postCategoryService;
 
-    @OperatorAction(CommonEnums.Operator.CREATE)
+    @OperatorAction(OperatorConstants.CREATE)
     @PostMapping
     public ResponseEntity<ApiResponse<FamilyPostCategoryRes>> createPostCategory(
             @RequestParam Long familyId,
@@ -35,13 +37,13 @@ public class FamilyPostCategoryController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         201,
-                        MessageConstantsVi.FamilyPostCategory.CREATE_POST_CATEGORY_SUCCESS,
+                        MessageKeys.FamilyPostCategory.CREATE_POST_CATEGORY_SUCCESS,
                         postCategoryService.createPostCategory(familyId, req)
                 )
         );
     }
 
-    @OperatorAction(CommonEnums.Operator.UPDATE)
+    @OperatorAction(OperatorConstants.UPDATE)
     @PutMapping(ApiPath.FamilyPostCategory.BY_ID)
     public ResponseEntity<ApiResponse<FamilyPostCategoryRes>> updatePostCategory(
             @RequestParam Long familyId,
@@ -51,13 +53,13 @@ public class FamilyPostCategoryController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         200,
-                        MessageConstantsVi.FamilyPostCategory.UPDATE_POST_CATEGORY_SUCCESS,
+                        MessageKeys.FamilyPostCategory.UPDATE_POST_CATEGORY_SUCCESS,
                         postCategoryService.updatePostCategory(familyId, categoryId, req)
                 )
         );
     }
 
-    @OperatorAction(CommonEnums.Operator.DELETE)
+    @OperatorAction(OperatorConstants.DELETE)
     @DeleteMapping(ApiPath.FamilyPostCategory.BY_ID)
     public ResponseEntity<ApiResponse<Void>> deletePostCategory(
             @RequestParam Long familyId,
@@ -68,13 +70,13 @@ public class FamilyPostCategoryController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         200,
-                        MessageConstantsVi.FamilyPostCategory.DELETE_POST_CATEGORY_SUCCESS,
+                        MessageKeys.FamilyPostCategory.DELETE_POST_CATEGORY_SUCCESS,
                         null
                 )
         );
     }
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping(ApiPath.FamilyPostCategory.BY_ID)
     public ResponseEntity<ApiResponse<FamilyPostCategoryRes>> getPostCategoryById(
             @PathVariable Long categoryId
@@ -82,13 +84,13 @@ public class FamilyPostCategoryController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         200,
-                        MessageConstantsVi.FamilyPostCategory.GET_POST_CATEGORY_SUCCESS,
+                        MessageKeys.FamilyPostCategory.GET_POST_CATEGORY_SUCCESS,
                         postCategoryService.getPostCategoryById(categoryId)
                 )
         );
     }
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<FamilyPostCategoryRes>>> getPostCategoriesByFamily(
             @RequestParam Long familyId,
@@ -101,13 +103,13 @@ public class FamilyPostCategoryController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         200,
-                        MessageConstantsVi.FamilyPostCategory.GET_POST_CATEGORIES_BY_FAMILY_SUCCESS,
+                        MessageKeys.FamilyPostCategory.GET_POST_CATEGORIES_BY_FAMILY_SUCCESS,
                         postCategoryService.getPostCategoriesByFamily(familyId, keyword, pageable)
                 )
         );
     }
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping(ApiPath.FamilyPostCategory.ALL)
     public ResponseEntity<ApiResponse<PageResponse<FamilyPostCategoryRes>>> getPostCategories(
             @PageableDefault(
@@ -118,8 +120,8 @@ public class FamilyPostCategoryController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         200,
-                        MessageConstantsVi.FamilyPostCategory.GET_ALL_POST_CATEGORIES_SUCCESS,
-                        postCategoryService.getPostCategories(pageable)
+                        MessageKeys.FamilyPostCategory.GET_ALL_POST_CATEGORIES_SUCCESS,
+                        postCategoryService.getPostCategories(pageable, securityUtils.getCurrentRoles())
                 )
         );
     }

@@ -17,7 +17,7 @@ public class AccountDetailsRes {
     String phoneNumber;
     String avatarPath;
     String avatarUrl;
-    String accountStatus;
+    Integer accountStatus;
     String lockReason;
     LocalDateTime lockedAt;
     LocalDateTime createdAt;

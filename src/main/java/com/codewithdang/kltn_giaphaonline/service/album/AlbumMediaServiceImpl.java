@@ -1,48 +1,44 @@
 package com.codewithdang.kltn_giaphaonline.service.album;
 
-
+import com.codewithdang.kltn_giaphaonline.constants.TypeConstants;
+import com.codewithdang.kltn_giaphaonline.constants.AuditConstants;
+import com.codewithdang.kltn_giaphaonline.constants.PermissionConstants;
 import com.codewithdang.kltn_giaphaonline.dto.request.CreateAuditLogReq;
 import com.codewithdang.kltn_giaphaonline.dto.response.AlbumMediaRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.PageResponse;
-import com.codewithdang.kltn_giaphaonline.entity.Account;
 import com.codewithdang.kltn_giaphaonline.entity.Album;
 import com.codewithdang.kltn_giaphaonline.entity.AlbumMedia;
-import com.codewithdang.kltn_giaphaonline.enums.AuditAction;
-import com.codewithdang.kltn_giaphaonline.enums.AuditEntityType;
-import com.codewithdang.kltn_giaphaonline.enums.MediaType;
 import com.codewithdang.kltn_giaphaonline.exception.AppException;
 import com.codewithdang.kltn_giaphaonline.exception.ErrorCode;
 import com.codewithdang.kltn_giaphaonline.mapper.PageMapper;
-import com.codewithdang.kltn_giaphaonline.repo.AccountRepo;
-import com.codewithdang.kltn_giaphaonline.repo.AlbumMediaRepo;
-import com.codewithdang.kltn_giaphaonline.repo.AlbumRepo;
-import com.codewithdang.kltn_giaphaonline.service.audit_log.AuditLogService;
-import com.codewithdang.kltn_giaphaonline.service.minio_media.MinioService;
-import com.codewithdang.kltn_giaphaonline.service.minio_media.MinioServiceImpl;
+import com.codewithdang.kltn_giaphaonline.repository.AlbumMediaRepo;
+import com.codewithdang.kltn_giaphaonline.repository.AlbumRepo;
+import com.codewithdang.kltn_giaphaonline.service.access.FamilyAccessGuard;
+import com.codewithdang.kltn_giaphaonline.service.auditlog.AuditLogService;
+import com.codewithdang.kltn_giaphaonline.service.familysubscription.SubscriptionQuotaGuard;
+import com.codewithdang.kltn_giaphaonline.service.storage.MinioService;
+import com.codewithdang.kltn_giaphaonline.service.storage.MinioServiceImpl;
 import com.codewithdang.kltn_giaphaonline.utils.ConstantUtils;
+import com.codewithdang.kltn_giaphaonline.utils.TransactionUtils;
+import com.codewithdang.kltn_giaphaonline.utils.UrlUtils;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.bytedeco.javacv.FFmpegFrameGrabber;
+import org.bytedeco.javacv.Frame;
+import org.bytedeco.javacv.Java2DFrameConverter;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import org.bytedeco.javacv.FFmpegFrameGrabber;
-import org.bytedeco.javacv.Frame;
-import org.bytedeco.javacv.Java2DFrameConverter;
-
 import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,163 +49,100 @@ import java.util.Optional;
 @RequiredArgsConstructor
 @Slf4j
 public class AlbumMediaServiceImpl implements AlbumMediaService {
+
+    static int LINK_TIMEOUT_MILLIS = 3000;
+
     AlbumRepo albumRepo;
     AlbumMediaRepo albumMediaRepo;
     MinioService minioService;
     PageMapper pageMapper;
     AuditLogService auditLogService;
-    AccountRepo accountRepo;
+    FamilyAccessGuard familyAccessGuard;
+    SubscriptionQuotaGuard quotaGuard;
 
+    /**
+     * Tải một file vào album: kiểm tra quyền và dung lượng gói, lưu file, tạo ảnh bìa cho video,
+     * cập nhật số lượng/dung lượng album.
+     */
     @Override
     @Transactional
     public AlbumMediaRes uploadMedia(Long albumId, MultipartFile file) throws IOException {
-        Album album = albumRepo.findById(albumId)
-                .orElseThrow(() -> new AppException(ErrorCode.ALBUM_NOT_FOUND));
+        Album album = getAlbum(albumId);
+        Long actorId = requireManage(album);
+        quotaGuard.requireStorage(album.getFamilyId(), file.getSize());
 
-        Account currentAccount = getCurrentAccount();
-
-        MediaType mediaType = detectMediaType(file);
+        Integer mediaType = detectMediaType(file);
         String objectName;
         String thumbnailPath = null;
-
         switch (mediaType) {
-            case IMAGE -> objectName = minioService.uploadImage(file, ConstantUtils.Image);
-            case VIDEO -> {
+            case TypeConstants.MediaType.IMAGE -> objectName = minioService.uploadImage(file, ConstantUtils.Image);
+            case TypeConstants.MediaType.VIDEO -> {
                 objectName = minioService.uploadVideo(file, ConstantUtils.Video);
-                File tempVideo = File.createTempFile("temp-video-", ".tmp");
-                try {
-                    file.transferTo(tempVideo);
-                    File thumbnail = generateThumbnail(tempVideo);
-                    try {
-                        try (FileInputStream fis = new FileInputStream(thumbnail)) {
-                            MultipartFile thumbMultipart = new MockMultipartFile(
-                                    "thumbnail",
-                                    thumbnail.getName(),
-                                    "image/jpeg",
-                                    fis
-                            );
-                            thumbnailPath = minioService.uploadImage(thumbMultipart, ConstantUtils.VideoThumb);
-                        }
-                    } finally {
-                        // del temp
-                        thumbnail.delete();
-                    }
-                } finally {
-                    tempVideo.delete();
-                }
+                thumbnailPath = uploadVideoThumbnail(file);
             }
-            case DOCUMENT -> objectName = minioService.uploadFile(file, ConstantUtils.Docs);
+            case TypeConstants.MediaType.DOCUMENT -> objectName = minioService.uploadFile(file, ConstantUtils.Docs);
             default -> objectName = minioService.uploadImage(file, ConstantUtils.Others);
         }
 
-        java.lang.String fileName = Optional.ofNullable(file.getOriginalFilename()).orElse("media");
-
-        AlbumMedia albumMedia = AlbumMedia.builder()
-                .album(album)
-                .title(fileName)
+        AlbumMedia albumMedia = albumMediaRepo.save(AlbumMedia.builder()
+                .albumId(albumId)
+                .title(Optional.ofNullable(file.getOriginalFilename()).orElse("media"))
                 .mediaPath(objectName)
                 .thumbnailPath(thumbnailPath)
                 .mimeType(file.getContentType())
                 .fileSizeBytes(file.getSize())
                 .mediaType(mediaType)
-                .build();
-
-        albumMediaRepo.save(albumMedia);
-
-        // update album
-        int currentCount = Optional.ofNullable(album.getMediaCount()).orElse(0);
-        long currentSize = Optional.ofNullable(album.getTotalSize()).orElse(0L);
-        album.setMediaCount(currentCount + 1);
-        album.setTotalSize(currentSize + file.getSize());
-
-        // set cover nếu chưa có
-        if (album.getCoverPath() == null && mediaType == MediaType.IMAGE) {
-            album.setCoverPath(objectName);
-        }
-        albumRepo.save(album);
-
-        auditLogService.log(CreateAuditLogReq.builder()
-                .familyId(album.getFamily().getFamilyId())
-                .actorAccountId(currentAccount.getAccountId())
-                .auditAction(AuditAction.ALBUM_IMAGE_UPLOAD.getLabel())
-                .entityType(AuditEntityType.FAMILY.name())
-                .newData(buildMediaDataMap(albumMedia))
-                .entityId(albumMedia.getAlbumMediaId().toString())
                 .build());
 
+        // set cover nếu chưa có
+        if (album.getCoverPath() == null && mediaType == TypeConstants.MediaType.IMAGE) {
+            album.setCoverPath(objectName);
+        }
+        changeAlbumStats(album, 1, file.getSize());
+
+        writeAuditLog(AuditConstants.Action.ALBUM_IMAGE_UPLOAD, actorId, album, albumMedia.getAlbumMediaId(),
+                null, buildMediaDataMap(albumMedia, album));
+        return toRes(albumMedia);
+    }
+
+    /** Thêm một liên kết ngoài vào album (không tải file về). */
+    @Override
+    @Transactional
+    public AlbumMediaRes uploadLink(Long albumId, String url, String title) {
+        if (url == null || url.isBlank()) throw new AppException(ErrorCode.INVALID_LINK_URL);
+        URI uri = UrlUtils.parseHttpUrl(url)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_URL_FORMAT));
+
+        Album album = getAlbum(albumId);
+        requireManage(album);
+        Long fileSize = fetchContentLength(uri);
+
+        AlbumMedia albumMedia = albumMediaRepo.save(AlbumMedia.builder()
+                .title(title != null && !title.isBlank() ? title : url)
+                .albumId(albumId)
+                .mediaPath(url)
+                .mediaType(TypeConstants.MediaType.LINK)
+                .fileSizeBytes(fileSize)
+                .build());
+        changeAlbumStats(album, 1, fileSize != null ? fileSize : 0L);
         return toRes(albumMedia);
     }
 
     @Override
     @Transactional
-    public AlbumMediaRes uploadLink(Long albumId, String url, String title) {
-        if (url == null || url.isBlank()) throw new AppException(ErrorCode.INVALID_LINK_URL);
-
-        // validate URL format
-        try {
-            new java.net.URI(url).toURL();
-        } catch (Exception e) {
-            throw new AppException(ErrorCode.INVALID_URL_FORMAT);
-        }
-
-        Album album = albumRepo.findById(albumId)
-                .orElseThrow(() -> new AppException(ErrorCode.ALBUM_NOT_FOUND));
-
-        Long fileSize = fetchContentLength(url);
-
-        AlbumMedia albumMedia = AlbumMedia.builder()
-                .title(title != null && !title.isBlank() ? title : url)
-                .album(album)
-                .mediaPath(url)
-                .mediaType(MediaType.LINK)
-                .fileSizeBytes(fileSize)
-                .build();
-
-        albumMediaRepo.save(albumMedia);
-
-        // cập nhật album
-        int currentCount = Optional.ofNullable(album.getMediaCount()).orElse(0);
-        long currentSize = Optional.ofNullable(album.getTotalSize()).orElse(0L);
-        album.setMediaCount(currentCount + 1);
-        album.setTotalSize(currentSize + (fileSize != null ? fileSize : 0L));
-        albumRepo.save(album);
-
-        return AlbumMediaRes.builder()
-                .albumMediaId(albumMedia.getAlbumMediaId())
-                .albumId(album.getAlbumId())
-                .title(albumMedia.getTitle())
-                .mediaPath(url)
-                .mediaUrl(url)
-                .mediaType(MediaType.LINK)
-                .fileSizeBytes(fileSize)
-                .build();
-    }
-
-    private Long fetchContentLength(String url) {
-        try {
-            HttpURLConnection conn = (HttpURLConnection) new java.net.URI(url).toURL().openConnection();
-            conn.setRequestMethod("HEAD");
-            conn.setConnectTimeout(3000);
-            conn.setReadTimeout(3000);
-            conn.connect();
-            long length = conn.getContentLengthLong();
-            conn.disconnect();
-            return length > 0 ? length : null;
-        } catch (Exception e) {
-            log.warn("Cannot fetch content length for url: {}", url);
-            return null;
-        }
-    }
-
-    @Override
-    @Transactional
     public List<AlbumMediaRes> uploadMultiple(Long albumId, List<MultipartFile> files) {
+        // Kiểm tra tổng dung lượng trước khi tải lên file đầu tiên
+        Album album = getAlbum(albumId);
+        requireManage(album);
+        quotaGuard.requireStorage(album.getFamilyId(),
+                files.stream().mapToLong(MultipartFile::getSize).sum());
+
         return files.stream()
                 .map(file -> {
                     try {
                         return uploadMedia(albumId, file);
                     } catch (IOException e) {
-                        throw new RuntimeException(e);
+                        throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION);
                     }
                 })
                 .toList();
@@ -217,12 +150,9 @@ public class AlbumMediaServiceImpl implements AlbumMediaService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<AlbumMediaRes> getAlbumMediaByAlbumId(Long albumId, MediaType mediaType, Pageable pageable) {
-        MediaType type = mediaType != null
-                ? MediaType.valueOf(mediaType.name())
-                : null;
-
-        Page<AlbumMedia> albumMediaPage = albumMediaRepo.searchMedia(albumId, type, pageable);
+    public PageResponse<AlbumMediaRes> getAlbumMediaByAlbumId(Long albumId, Integer mediaType, Pageable pageable) {
+        familyAccessGuard.requireMember(getAlbum(albumId).getFamilyId());
+        Page<AlbumMedia> albumMediaPage = albumMediaRepo.searchMedia(albumId, mediaType, pageable);
         return pageMapper.toPageResponse(albumMediaPage, this::toRes);
     }
 
@@ -231,49 +161,75 @@ public class AlbumMediaServiceImpl implements AlbumMediaService {
     public void deleteMedia(Long mediaId) {
         AlbumMedia albumMedia = albumMediaRepo.findById(mediaId)
                 .orElseThrow(() -> new AppException(ErrorCode.ALBUM_MEDIA_NOT_FOUND));
+        Album album = getAlbum(albumMedia.getAlbumId());
+        Long actorId = requireManage(album);
 
-        Album album = albumMedia.getAlbum();
-        Account currentAccount = getCurrentAccount();
-        // xoa minio
-        minioService.deleteFile(albumMedia.getMediaPath());
         if (albumMedia.getMediaPath().equals(album.getCoverPath())) {
             album.setCoverPath(null);
         }
-
         albumMediaRepo.delete(albumMedia);
+        changeAlbumStats(album, -1, -Optional.ofNullable(albumMedia.getFileSizeBytes()).orElse(0L));
 
-        int currentCount = Optional.ofNullable(album.getMediaCount()).orElse(0);
-        long currentSize = Optional.ofNullable(album.getTotalSize()).orElse(0L);
-        long mediaSize = Optional.ofNullable(albumMedia.getFileSizeBytes()).orElse(0L);
+        // Liên kết ngoài không có file trong kho; chỉ xoá file sau khi DB đã commit
+        TransactionUtils.afterCommit(() -> {
+            if (albumMedia.getMediaType() != TypeConstants.MediaType.LINK) {
+                minioService.deleteFile(albumMedia.getMediaPath());
+            }
+            minioService.deleteFile(albumMedia.getThumbnailPath());
+        });
 
-        album.setMediaCount(Math.max(0, currentCount - 1));
-        album.setTotalSize(Math.max(0L, currentSize - mediaSize));
-
-        albumRepo.save(album);
-
-        auditLogService.log(CreateAuditLogReq.builder()
-                .familyId(album.getFamily().getFamilyId())
-                .actorAccountId(currentAccount.getAccountId())
-                .auditAction(AuditAction.ALBUM_IMAGE_DELETE.getLabel())
-                .entityType(AuditEntityType.FAMILY.name())
-                .oldData(buildMediaDataMap(albumMedia))
-                .entityId(mediaId.toString())
-                .build());
+        writeAuditLog(AuditConstants.Action.ALBUM_IMAGE_DELETE, actorId, album, mediaId,
+                buildMediaDataMap(albumMedia, album), null);
     }
 
+    // ==================== helpers ====================
+
+    private Album getAlbum(Long albumId) {
+        return albumRepo.findById(albumId)
+                .orElseThrow(() -> new AppException(ErrorCode.ALBUM_NOT_FOUND));
+    }
+
+    private Long requireManage(Album album) {
+        return familyAccessGuard.require(album.getFamilyId(), PermissionConstants.ALBUM_MANAGE).getAccountId();
+    }
+
+    private void changeAlbumStats(Album album, int countDelta, long sizeDelta) {
+        int count = Optional.ofNullable(album.getMediaCount()).orElse(0);
+        long size = Optional.ofNullable(album.getTotalSize()).orElse(0L);
+        album.setMediaCount(Math.max(0, count + countDelta));
+        album.setTotalSize(Math.max(0L, size + sizeDelta));
+        albumRepo.save(album);
+    }
+
+    /** Chỉ hỏi kích thước khi địa chỉ trỏ ra Internet, tránh server bị lợi dụng gọi vào mạng nội bộ. */
+    private Long fetchContentLength(URI uri) {
+        if (!UrlUtils.isPublicHost(uri)) return null;
+        try {
+            HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestMethod("HEAD");
+            conn.setConnectTimeout(LINK_TIMEOUT_MILLIS);
+            conn.setReadTimeout(LINK_TIMEOUT_MILLIS);
+            long length = conn.getContentLengthLong();
+            conn.disconnect();
+            return length > 0 ? length : null;
+        } catch (Exception e) {
+            log.warn("Cannot fetch content length for url: {}", uri);
+            return null;
+        }
+    }
 
     private AlbumMediaRes toRes(AlbumMedia media) {
-        String mediaUrl = media.getMediaType() == MediaType.LINK
+        String mediaUrl = media.getMediaType() == TypeConstants.MediaType.LINK
                 ? media.getMediaPath()
                 : minioService.getPresignedUrl(media.getMediaPath());
-
         String thumbnailUrl = media.getThumbnailPath() != null
                 ? minioService.getPresignedUrl(media.getThumbnailPath())
                 : null;
 
         return AlbumMediaRes.builder()
                 .albumMediaId(media.getAlbumMediaId())
-                .albumId(media.getAlbum().getAlbumId())
+                .albumId(media.getAlbumId())
                 .title(media.getTitle())
                 .description(media.getDescription())
                 .mediaPath(media.getMediaPath())
@@ -286,63 +242,67 @@ public class AlbumMediaServiceImpl implements AlbumMediaService {
                 .build();
     }
 
-    private Map<String, Object> buildMediaDataMap(AlbumMedia media) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("Tiêu đề", String.valueOf(media.getTitle()));
-        data.put("Loại", media.getMediaType() != null ? media.getMediaType().name() : null);
-        data.put("Kích thước", media.getFileSizeBytes() != null ? media.getFileSizeBytes() + " bytes" : null);
-        data.put("Album", media.getAlbum().getTitle());
-        return data;
-    }
-
-    private MediaType detectMediaType(MultipartFile file) {
+    private Integer detectMediaType(MultipartFile file) {
         String type = file.getContentType();
-
-        if (type == null) return MediaType.OTHER;
-
-        if (type.startsWith("image/")) return MediaType.IMAGE;
-        if (type.startsWith("video/")) return MediaType.VIDEO;
-        if (MinioServiceImpl.DOCUMENT.contains(type)) return MediaType.DOCUMENT;
-
-        return MediaType.OTHER;
+        if (type == null) return TypeConstants.MediaType.OTHER;
+        if (type.startsWith("image/")) return TypeConstants.MediaType.IMAGE;
+        if (type.startsWith("video/")) return TypeConstants.MediaType.VIDEO;
+        if (MinioServiceImpl.DOCUMENT.contains(type)) return TypeConstants.MediaType.DOCUMENT;
+        return TypeConstants.MediaType.OTHER;
     }
 
-    public File generateThumbnail(File videoFile) {
+    /** Ảnh bìa video là phần phụ: không trích được khung hình thì vẫn giữ video, bỏ qua ảnh bìa. */
+    private String uploadVideoThumbnail(MultipartFile video) {
+        File tempVideo = null;
+        File thumbnail = null;
         try {
-            File thumbnail = File.createTempFile("thumb-", ".jpg");
-
-            try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(videoFile)) {
-                grabber.start();
-                // seek đến giây thứ 1
-                long durationMicros = grabber.getLengthInTime();
-                long seekMicros = Math.min(1_000_000L, durationMicros > 0 ? durationMicros / 2 : 0);
-                grabber.setTimestamp(seekMicros);
-
-                Frame frame = null;
-                Frame grabbed;
-                while ((grabbed = grabber.grabImage()) != null) {
-                    frame = grabbed;
-                    break;
-                }
-
-                if (frame == null) throw new RuntimeException("No frame captured from video");
-
-                try (Java2DFrameConverter converter = new Java2DFrameConverter()) {
-                    BufferedImage image = converter.convert(frame);
-                    ImageIO.write(image, "jpg", thumbnail);
-                }
-            }
-
-            return thumbnail;
+            tempVideo = File.createTempFile("temp-video-", ".tmp");
+            video.transferTo(tempVideo);
+            thumbnail = generateThumbnail(tempVideo);
+            return minioService.uploadGeneratedImage(thumbnail, ConstantUtils.VideoThumb);
         } catch (Exception e) {
-            throw new RuntimeException("Cannot generate thumbnail", e);
+            log.warn("Cannot generate video thumbnail: {}", e.getMessage());
+            return null;
+        } finally {
+            if (tempVideo != null) tempVideo.delete();
+            if (thumbnail != null) thumbnail.delete();
         }
     }
 
-    private Account getCurrentAccount() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String currentUsername = authentication.getName();
-        return accountRepo.findByEmail(currentUsername)
-                .orElseThrow(() -> new AppException(ErrorCode.ACCOUNT_NOT_EXISTED));
+    /** Lấy khung hình ở giây thứ 1 (hoặc giữa video nếu ngắn hơn) làm ảnh JPG. */
+    private File generateThumbnail(File videoFile) throws IOException {
+        File thumbnail = File.createTempFile("thumb-", ".jpg");
+        try (FFmpegFrameGrabber grabber = new FFmpegFrameGrabber(videoFile);
+             Java2DFrameConverter converter = new Java2DFrameConverter()) {
+            grabber.start();
+            long durationMicros = grabber.getLengthInTime();
+            grabber.setTimestamp(Math.min(1_000_000L, durationMicros > 0 ? durationMicros / 2 : 0));
+            Frame frame = grabber.grabImage();
+            if (frame == null) throw new IOException("No frame captured from video");
+            ImageIO.write(converter.convert(frame), "jpg", thumbnail);
+        }
+        return thumbnail;
+    }
+
+    private Map<String, Object> buildMediaDataMap(AlbumMedia media, Album album) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("title", String.valueOf(media.getTitle()));
+        data.put("type", TypeConstants.MediaType.nameOf(media.getMediaType()));
+        data.put("size", media.getFileSizeBytes() != null ? media.getFileSizeBytes() + " bytes" : null);
+        data.put("album", album.getTitle());
+        return data;
+    }
+
+    private void writeAuditLog(String action, Long actorId, Album album, Long mediaId,
+                               Map<String, Object> oldData, Map<String, Object> newData) {
+        auditLogService.log(CreateAuditLogReq.builder()
+                .familyId(album.getFamilyId())
+                .actorAccountId(actorId)
+                .auditAction(action)
+                .entityType(AuditConstants.EntityType.FAMILY)
+                .oldData(oldData)
+                .newData(newData)
+                .entityId(mediaId.toString())
+                .build());
     }
 }

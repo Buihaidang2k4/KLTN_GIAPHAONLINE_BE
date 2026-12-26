@@ -48,6 +48,8 @@ services:
       - "15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+      # Thông báo realtime đi qua STOMP (cổng 61613), plugin này mặc định tắt
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
     networks:
       - giapha-network
     healthcheck:
@@ -97,6 +99,9 @@ services:
       - RABBITMQ_PORT=5672
       - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-guest}
       - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - APP_WEBSOCKET_STOMP_HOST=rabbitmq
+      - APP_WEBSOCKET_STOMP_USERNAME=${RABBITMQ_USERNAME:-guest}
+      - APP_WEBSOCKET_STOMP_PASSWORD=${RABBITMQ_PASSWORD:-guest}
       - MINIO_URL=http://minio:9000
       - MINIO_PUBLIC_URL=${MINIO_PUBLIC_URL:-http://localhost:9000}
       - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY:-minioadmin}

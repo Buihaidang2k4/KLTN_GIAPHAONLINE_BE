@@ -1,5 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.events.consumer.handler;
 
+import com.codewithdang.kltn_giaphaonline.utils.ConstantUtils;
 import com.codewithdang.kltn_giaphaonline.dto.request.email.ResetPasswordEmail;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -19,12 +20,8 @@ public class EmailForgotPasswordOTPHandler extends AbstractEmailHandler<ResetPas
     public void handle(ResetPasswordEmail email) throws Exception {
         Context context = new Context();
         context.setVariable("otp", email.getOtp());
+        context.setVariable("ttlMinutes", ConstantUtils.OTP_TTL_MINUTES);
 
-        sendHtml(
-                email.getToEmail(),
-                email.getSubject(),
-                "email/forgot-password",
-                context
-        );
+        sendHtml(email, "email/forgot-password", context);
     }
 }

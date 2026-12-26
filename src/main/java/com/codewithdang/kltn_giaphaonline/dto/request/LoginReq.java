@@ -4,17 +4,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
 public record LoginReq(
-        @NotBlank(message = "Email không được để trống")
+        @NotBlank(message = "{validation.email.required}")
         @Pattern(
                 regexp = "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*$",
-                message = "Email không hợp lệ"
+                message = "{validation.email.invalid}"
         )
         String email,
 
-        @NotBlank(message = "Mật khẩu không được để trống")
+        @NotBlank(message = "{validation.password.required}")
         @Pattern(
                 regexp = "^(?=.*[A-Z])(?=.*[a-z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]{8,}$",
-                message = "Sai mật khẩu"
+                message = "{validation.password.wrong}"
         )
         String password
 ) {

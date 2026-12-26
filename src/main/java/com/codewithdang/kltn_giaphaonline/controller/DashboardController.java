@@ -1,12 +1,13 @@
 package com.codewithdang.kltn_giaphaonline.controller;
 
+import com.codewithdang.kltn_giaphaonline.utils.SecurityUtils;
+import com.codewithdang.kltn_giaphaonline.constants.OperatorConstants;
 import com.codewithdang.kltn_giaphaonline.config.annotation.OperatorAction;
 import com.codewithdang.kltn_giaphaonline.constants.ApiPath;
-import com.codewithdang.kltn_giaphaonline.constants.MessageConstantsVi;
+import com.codewithdang.kltn_giaphaonline.constants.MessageKeys;
 import com.codewithdang.kltn_giaphaonline.dto.response.ApiResponse;
 import com.codewithdang.kltn_giaphaonline.dto.response.DashboardRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.DashboardSystemRes;
-import com.codewithdang.kltn_giaphaonline.enums.CommonEnums;
 import com.codewithdang.kltn_giaphaonline.service.dashboard.DashboardService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AccessLevel;
@@ -25,19 +26,20 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Dashboard Management")
 public class DashboardController {
 
+    SecurityUtils securityUtils;
     DashboardService dashboardService;
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping(ApiPath.Dashboard.FAMILY)
     public ResponseEntity<ApiResponse<DashboardRes>> getDashboard(@PathVariable Long familyId) {
-        return ResponseEntity.ok(ApiResponse.success(200, MessageConstantsVi.Dashboard.GET_DASHBOARD_SUCCESS,
+        return ResponseEntity.ok(ApiResponse.success(200, MessageKeys.Dashboard.GET_DASHBOARD_SUCCESS,
                 dashboardService.getDataDashboardUser(familyId)));
     }
 
-    @OperatorAction(CommonEnums.Operator.READ)
+    @OperatorAction(OperatorConstants.READ)
     @GetMapping(ApiPath.Dashboard.SYSTEM)
     public ResponseEntity<ApiResponse<DashboardSystemRes>> getDashboardAdmin() {
-        return ResponseEntity.ok(ApiResponse.success(200, MessageConstantsVi.Dashboard.GET_DASHBOARD_SYSTEM_SUCCESS,
-                dashboardService.getDataDashboardSystem()));
+        return ResponseEntity.ok(ApiResponse.success(200, MessageKeys.Dashboard.GET_DASHBOARD_SYSTEM_SUCCESS,
+                dashboardService.getDataDashboardSystem(securityUtils.getCurrentRoles())));
     }
 }

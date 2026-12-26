@@ -1,6 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.FamilyMemberStatus;
 import lombok.Data;
 
 import java.time.Instant;
@@ -12,7 +11,7 @@ public class FamilyMemberRes {
     String fullName;
     String email;
     String roleName;
-    FamilyMemberStatus status;
+    Integer status;
     Instant joinedAt;
     Instant removedAt;
     Instant createdAt;

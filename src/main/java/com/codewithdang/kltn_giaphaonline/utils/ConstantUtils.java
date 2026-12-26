@@ -20,4 +20,7 @@ public class ConstantUtils {
     public static final String REFRESH_TOKEN = "refresh_token";
     public static final String ACCESS_TOKEN = "access_token";
 
+    // OTP quên mật khẩu: hạn của mã và của mail chứa mã
+    public static final int OTP_TTL_MINUTES = 5;
+
 }

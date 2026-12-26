@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -34,14 +34,14 @@
                 </div>
 
                 <div style="margin-bottom: 30px; border-bottom: 2px solid #f0f0f0; padding-bottom: 20px;">
-                    <h1 style="margin: 0; color: #4A6FA5; font-size: 28px; letter-spacing: -1px;">GIA PHẢ ONLINE</h1>
+                    <h1 style="margin: 0; color: #4A6FA5; font-size: 28px; letter-spacing: -1px;" th:text="#{email.brand}">GIA PHẢ ONLINE</h1>
                 </div>
 
                 <div th:utext="${content}"></div>
 
                 <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #f0f0f0; font-size: 12px; color: #999999; text-align: center;">
-                    <p>© 2026 KLTN Gia Phả Online - Gìn giữ giá trị cội nguồn</p>
-                    <p>Đây là email tự động, vui lòng không trả lời email này.</p>
+                    <p th:text="#{email.footer.copyright}"></p>
+                    <p th:text="#{email.footer.automated}"></p>
                 </div>
             </div>
         </td>

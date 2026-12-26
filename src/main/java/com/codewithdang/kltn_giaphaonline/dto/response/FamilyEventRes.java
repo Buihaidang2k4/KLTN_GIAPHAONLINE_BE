@@ -1,9 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.dto.response;
 
-import com.codewithdang.kltn_giaphaonline.enums.CalendarType;
-import com.codewithdang.kltn_giaphaonline.enums.FamilyEventStatus;
-import com.codewithdang.kltn_giaphaonline.enums.ReminderEventType;
-import com.codewithdang.kltn_giaphaonline.enums.RepeatType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -25,10 +21,10 @@ public class FamilyEventRes {
     Integer month;
     Integer year;
     LocalDate nextOccurrenceDate;
-    FamilyEventStatus status;
-    CalendarType calendarType;
-    RepeatType repeatType;
-    ReminderEventType reminderType;
+    Integer status;
+    Integer calendarType;
+    Integer repeatType;
+    Integer reminderType;
     String location;
     String locationMapUrl;
     String note;

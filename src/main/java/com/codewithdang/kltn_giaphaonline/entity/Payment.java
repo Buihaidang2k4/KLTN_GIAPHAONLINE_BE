@@ -1,8 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-
-import com.codewithdang.kltn_giaphaonline.enums.PaymentProvider;
-import com.codewithdang.kltn_giaphaonline.enums.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -15,35 +12,35 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
-@Table(name = "payments")
+@Table(name = "payments", indexes = {
+        @Index(name = "idx_payment_family", columnList = "family_id"),
+        @Index(name = "idx_payment_account", columnList = "account_id"),
+        @Index(name = "idx_payment_status_expires", columnList = "status, expires_at")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class Payment {
+public class Payment extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "payment_id")
     Long paymentId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "account_id", nullable = false)
-    Account account;
+    @Column(name = "account_id", nullable = false)
+    Long accountId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "subscription_plan_id", nullable = false)
-    SubscriptionPlan subscriptionPlan;
+    @Column(name = "subscription_plan_id", nullable = false)
+    Long subscriptionPlanId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "family_id", nullable = false)
-    Family family;
+    @Column(name = "family_id", nullable = false)
+    Long familyId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "family_subscription_id")
-    FamilySubscription familySubscription;
+    @Column(name = "family_subscription_id")
+    Long familySubscriptionId;
 
     @Column(name = "amount", nullable = false, precision = 12, scale = 2)
     BigDecimal amount;
@@ -51,9 +48,8 @@ public class Payment {
     @Column(name = "currency", length = 3)
     String currency;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "provider", length = 30, nullable = false)
-    PaymentProvider provider;
+    Integer provider;
 
     @Column(name = "provider_transaction_id", unique = true)
     String providerTransactionId;
@@ -61,9 +57,8 @@ public class Payment {
     @Column(name = "merchant_transaction_id", unique = true, nullable = false)
     String merchantTransactionId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", length = 20, nullable = false)
-    PaymentStatus status;
+    @Column(name = "status", nullable = false)
+    Integer status;
 
     @Column(name = "bank_code", length = 20)
     String bankCode;
@@ -80,6 +75,31 @@ public class Payment {
 
     @Column(name = "paid_at")
     Instant paidAt;
+
+    // Chốt tại lúc tạo giao dịch; null với giao dịch cũ.
+
+    @Column(name = "plan_price", precision = 12, scale = 2)
+    BigDecimal planPrice;
+
+    @Column(name = "plan_duration_month")
+    Integer planDurationMonth;
+
+    /** Giá trị gói cũ được trừ vào giá khi nâng cấp. */
+    @Column(name = "credit_amount", precision = 12, scale = 2)
+    BigDecimal creditAmount;
+
+    @Column(name = "purchase_type", length = 20)
+    Integer purchaseType;
+
+    /** Thời điểm gửi sang cổng; querydr phải gửi lại đúng giá trị này. */
+    @Column(name = "requested_at")
+    Instant requestedAt;
+
+    @Column(name = "expires_at")
+    Instant expiresAt;
+
+    @Column(name = "last_checked_at")
+    Instant lastCheckedAt;
 
     @CreationTimestamp
     @Column(name = "created_at")

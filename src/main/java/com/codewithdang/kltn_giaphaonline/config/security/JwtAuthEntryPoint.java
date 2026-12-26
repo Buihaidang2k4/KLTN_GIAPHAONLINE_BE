@@ -1,5 +1,8 @@
 package com.codewithdang.kltn_giaphaonline.config.security;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.web.servlet.LocaleResolver;
+import com.codewithdang.kltn_giaphaonline.i18n.Messages;
 import com.codewithdang.kltn_giaphaonline.dto.response.ApiResponse;
 import com.codewithdang.kltn_giaphaonline.exception.ErrorCode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,20 +26,25 @@ import java.io.IOException;
 public class JwtAuthEntryPoint implements AuthenticationEntryPoint {
 
     private final ObjectMapper objectMapper;
+    private final Messages messages;
+    private final LocaleResolver localeResolver;
 
     @Override
     public void commence(
             HttpServletRequest request,
             HttpServletResponse response,
             AuthenticationException authException) throws IOException {
-        log.error("unauthorized access attempt", authException.getMessage());
+        log.warn("Unauthorized access to {}: {}", request.getRequestURI(), authException.getMessage());
 
         ErrorCode errorCode = ErrorCode.UNAUTHENTICATED;
 
         response.setStatus(errorCode.getStatusCode().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
 
-        ApiResponse<ErrorCode> apiResponse = ApiResponse.error(errorCode.getCode(), errorCode.getMessage());
+        // Filter chạy trước DispatcherServlet nên phải tự đọc ngôn ngữ của request
+        String message = messages.get(localeResolver.resolveLocale(request), "error." + errorCode.name());
+        ApiResponse<ErrorCode> apiResponse = ApiResponse.error(errorCode.getCode(), message);
 
         response.getWriter().write(objectMapper.writeValueAsString(apiResponse));
         response.flushBuffer();

@@ -24,16 +24,15 @@ import java.time.Instant;
 @NoArgsConstructor
 @AllArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class AccountVerificationToken {
+public class AccountVerificationToken extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "verification_id")
     Long verificationId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "account_id", nullable = false)
-    Account account;
+    @Column(name = "account_id", nullable = false)
+    Long accountId;
 
     @Column(name = "token", nullable = false, unique = true, length = 255)
     String token;
@@ -59,4 +58,9 @@ public class AccountVerificationToken {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false)
     Instant createdAt;
+
+    @Override
+    protected Boolean lifecycleActive() {
+        return !Boolean.TRUE.equals(isUsed);
+    }
 }

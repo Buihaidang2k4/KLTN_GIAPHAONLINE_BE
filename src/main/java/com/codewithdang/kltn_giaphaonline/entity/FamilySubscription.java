@@ -1,6 +1,6 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.SubscriptionStatus;
+import com.codewithdang.kltn_giaphaonline.constants.StatusConstants;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -9,6 +9,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 
 @Entity
 @Getter
@@ -17,29 +18,28 @@ import java.time.LocalDate;
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-@Table(name = "family_subscriptions")
-public class FamilySubscription {
+@Table(name = "family_subscriptions", indexes = {
+        @Index(name = "idx_subscription_family_status", columnList = "family_id, status"),
+        @Index(name = "idx_subscription_status_end", columnList = "status, end_date")
+})
+public class FamilySubscription extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "family_subscription_id")
     Long familySubscriptionId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by_account_id")
-    Account createdByAccount;
+    @Column(name = "created_by_account_id")
+    Long createdByAccountId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "family_id", nullable = false)
-    Family family;
+    @Column(name = "family_id", nullable = false)
+    Long familyId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "subscription_plan_id")
-    SubscriptionPlan subscriptionPlan;
+    @Column(name = "subscription_plan_id")
+    Long subscriptionPlanId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", length = 20)
-    SubscriptionStatus status;
+    @Column(name = "status")
+    Integer status;
 
     @Column(name = "auto_renewal")
     Boolean autoRenewal;
@@ -63,4 +63,10 @@ public class FamilySubscription {
     @UpdateTimestamp
     @Column(name = "updated_at")
     Instant updatedAt;
+
+    @Override
+    protected Boolean lifecycleActive() {
+        return Objects.equals(status, StatusConstants.Subscription.ACTIVE)
+                || Objects.equals(status, StatusConstants.Subscription.GRACE_PERIOD);
+    }
 }

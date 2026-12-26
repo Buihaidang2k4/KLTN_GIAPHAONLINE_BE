@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Builder
 public class AlbumReq {
-    @NotNull(message = "title may not be null")
+    @NotNull(message = "{validation.album.title.required}")
     String title;
     String description;
 }

@@ -13,7 +13,7 @@ import java.time.Instant;
 @NoArgsConstructor
 @Builder
 public class FamilyCategoryReq {
-    @NotNull(message = "familyName not null")
+    @NotNull(message = "{validation.family.name.required}")
     String familyName;
     String origin;
     String description;

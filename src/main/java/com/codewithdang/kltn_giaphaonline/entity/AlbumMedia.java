@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-
-import com.codewithdang.kltn_giaphaonline.enums.MediaType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -10,22 +8,23 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.Instant;
 
 @Entity
-@Table(name = "album_media")
+@Table(name = "album_media", indexes = {
+        @Index(name = "idx_album_media_album", columnList = "album_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class AlbumMedia {
+public class AlbumMedia extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "album_media_id")
     Long albumMediaId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "album_id", nullable = false)
-    Album album;
+    @Column(name = "album_id", nullable = false)
+    Long albumId;
 
     @Column(name = "title", length = 255, nullable = false)
     String title;
@@ -45,9 +44,8 @@ public class AlbumMedia {
     @Column(name = "file_size_bytes")
     Long fileSizeBytes;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "media_type", length = 20, nullable = false)
-    MediaType mediaType;
+    Integer mediaType;
 
     @CreationTimestamp
     @Column(name = "created_at")

@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-
-import com.codewithdang.kltn_giaphaonline.enums.EmailNotificationStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -18,16 +16,15 @@ import java.time.Instant;
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class EmailNotification {
+public class EmailNotification extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "notification_id")
     Long notificationId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "account_id")
-    Account account;
+    @Column(name = "account_id")
+    Long accountId;
 
     @Column(name = "recipient_email", nullable = false, length = 255)
     String recipientEmail;
@@ -42,9 +39,8 @@ public class EmailNotification {
     @Column(name = "payload", columnDefinition = "jsonb")
     String payload;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
-    EmailNotificationStatus status;
+    Integer status;
 
     @Column(name = "retry_count")
     Integer retryCount;

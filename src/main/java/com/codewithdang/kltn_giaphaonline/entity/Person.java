@@ -1,7 +1,5 @@
 package com.codewithdang.kltn_giaphaonline.entity;
 
-import com.codewithdang.kltn_giaphaonline.enums.Gender;
-import com.codewithdang.kltn_giaphaonline.enums.LifeStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -14,23 +12,26 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "persons")
+@Table(name = "persons", indexes = {
+        @Index(name = "idx_person_category", columnList = "family_category_id"),
+        @Index(name = "idx_person_father", columnList = "father_id"),
+        @Index(name = "idx_person_mother", columnList = "mother_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class Person {
+public class Person extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "person_id")
     Long personId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "family_category_id")
-    FamilyCategory familyCategory;
+    @Column(name = "family_category_id")
+    Long familyCategoryId;
 
     @Column(name = "generation")
     Long generation;
@@ -38,24 +39,20 @@ public class Person {
     @Column(name = "birth_order")
     Long birthOrder;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "root_person_id")
-    Person rootPerson;
+    @Column(name = "root_person_id")
+    Long rootPersonId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "father_id")
-    Person father;
+    @Column(name = "father_id")
+    Long fatherId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "mother_id")
-    Person mother;
+    @Column(name = "mother_id")
+    Long motherId;
 
     @Column(name = "full_name")
     String fullName;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "gender", nullable = false, length = 20)
-    Gender gender;
+    Integer gender;
 
     @Column(name = "phone_number")
     String phoneNumber;
@@ -72,12 +69,24 @@ public class Person {
     @Column(name = "place_of_residence", length = 255)
     String placeOfResidence;
 
+    /** {@code TypeConstants.RelationType.CHILD} hoặc {@code ADOPTED_CHILD}; {@code null} coi là con ruột. */
+    @Column(name = "child_type")
+    Integer childType;
+
     @Column(name = "grave_location", length = 255)
     String graveLocation;
 
-    @Enumerated(EnumType.STRING)
+    @Column(name = "grave_latitude")
+    Double graveLatitude;
+
+    @Column(name = "grave_longitude")
+    Double graveLongitude;
+
+    @Column(name = "grave_image_path", length = 500)
+    String graveImagePath;
+
     @Column(name = "life_status", nullable = false, length = 20)
-    LifeStatus lifeStatus;
+    Integer lifeStatus;
 
     @Column(name = "avatar_path", length = 500)
     String avatarPath;
@@ -89,9 +98,8 @@ public class Person {
     @Column(name = "slug")
     String slug;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by_account_id")
-    Account createdByAccount;
+    @Column(name = "created_by_account_id")
+    Long createdByAccountId;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

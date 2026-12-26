@@ -4,36 +4,16 @@ import com.codewithdang.kltn_giaphaonline.dto.request.CreateRoleReq;
 import com.codewithdang.kltn_giaphaonline.dto.response.PermissionRes;
 import com.codewithdang.kltn_giaphaonline.dto.response.RoleRes;
 import com.codewithdang.kltn_giaphaonline.entity.Role;
-import com.codewithdang.kltn_giaphaonline.entity.RolePermission;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.Named;
-import org.springframework.beans.factory.annotation.Autowired;
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.stream.Collectors;
 
-@Mapper(componentModel = "spring", uses = {PermissionMapper.class})
-public abstract class RoleMapper {
-    @Autowired
-    protected PermissionMapper permissionMapper;
+@Mapper(componentModel = "spring")
+public interface RoleMapper {
 
-    public abstract Role toEntity(CreateRoleReq req);
+    Role toEntity(CreateRoleReq req);
 
-    @Mapping(target = "permissions", source = "rolePermissions", qualifiedByName = "mapRolePermissions")
-    public abstract RoleRes toRes(Role role);
-
-    @Named("mapRolePermissions")
-    protected Set<PermissionRes> mapRolePermissions(Set<RolePermission> rolePermissions) {
-        if (rolePermissions == null || rolePermissions.isEmpty())
-            return Collections.emptySet();
-
-        return rolePermissions.stream()
-                .map(RolePermission::getPermission)
-                .filter(permission -> permission != null)
-                .map(permissionMapper::toResponse)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
+    @Mapping(target = "permissions", source = "permissions")
+    RoleRes toRes(Role role, Set<PermissionRes> permissions);
 }

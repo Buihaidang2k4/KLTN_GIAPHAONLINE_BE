@@ -5,7 +5,7 @@ import lombok.Builder;
 @Builder
 public record CreateRoleReq(
         String name,
-        String scopeType,
+        Integer scopeType,
         String description
 ) {
 }

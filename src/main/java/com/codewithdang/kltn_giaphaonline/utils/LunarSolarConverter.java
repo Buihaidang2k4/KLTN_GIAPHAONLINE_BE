@@ -102,6 +102,7 @@ public class LunarSolarConverter {
         return LocalDate.of(year, month, day);
     }
 
+    /** Ngày Julius của lần trăng mới (sóc) thứ k, theo thuật toán âm lịch Việt Nam của Hồ Ngọc Đức. */
     private static int getNewMoonDay(int k) {
         double T  = k / 1236.85;
         double T2 = T * T;

@@ -1,23 +1,26 @@
 package com.codewithdang.kltn_giaphaonline.service.permission;
 
+import com.codewithdang.kltn_giaphaonline.constants.TypeConstants;
+import com.codewithdang.kltn_giaphaonline.constants.PermissionConstants;
+import com.codewithdang.kltn_giaphaonline.utils.ValidateUtils;
+import com.codewithdang.kltn_giaphaonline.dto.response.RoleDTO;
+import com.codewithdang.kltn_giaphaonline.service.assembler.RoleViewAssembler;
 import com.codewithdang.kltn_giaphaonline.dto.request.CreatePermissionReq;
 import com.codewithdang.kltn_giaphaonline.dto.request.UpdatePermissionReq;
 import com.codewithdang.kltn_giaphaonline.dto.response.PageResponse;
 import com.codewithdang.kltn_giaphaonline.dto.response.PermissionRes;
 import com.codewithdang.kltn_giaphaonline.entity.Permission;
-import com.codewithdang.kltn_giaphaonline.enums.RoleScopeType;
 import com.codewithdang.kltn_giaphaonline.exception.AppException;
 import com.codewithdang.kltn_giaphaonline.exception.ErrorCode;
 import com.codewithdang.kltn_giaphaonline.mapper.PermissionMapper;
-import com.codewithdang.kltn_giaphaonline.repo.PermissionRepo;
-import com.codewithdang.kltn_giaphaonline.repo.RolePermissionRepo;
+import com.codewithdang.kltn_giaphaonline.repository.PermissionRepo;
+import com.codewithdang.kltn_giaphaonline.repository.RolePermissionRepo;
 import com.codewithdang.kltn_giaphaonline.mapper.PageMapper;
 import org.springframework.data.domain.Pageable;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +31,7 @@ import java.util.List;
 @Slf4j
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class PermissionServiceImpl implements PermissionService {
+    RoleViewAssembler roleViewAssembler;
     PermissionRepo permissionRepo;
     RolePermissionRepo rolePermissionRepo;
     PageMapper pageMapper;
@@ -35,14 +39,17 @@ public class PermissionServiceImpl implements PermissionService {
 
     @Override
     @Transactional
-//    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public Permission createPermission(CreatePermissionReq req) {
+    public Permission createPermission(CreatePermissionReq req, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_PERMISSION_MANAGE), true);
+
         if (permissionRepo.existsById(req.name()))
             throw new AppException(ErrorCode.PERMISSION_EXISTED);
 
         // check scope
-        RoleScopeType scopeType = RoleScopeType.fromString(req.scopeType())
-                .orElseThrow(() -> new AppException(ErrorCode.ROLE_PERMISSION_SCOPE_MISMATCH));
+        Integer scopeType = req.scopeType();
+        if (TypeConstants.RoleScopeType.nameOf(scopeType) == null) {
+            throw new AppException(ErrorCode.ROLE_PERMISSION_SCOPE_MISMATCH);
+        }
 
         Permission permission = Permission.builder()
                 .name(req.name())
@@ -57,13 +64,16 @@ public class PermissionServiceImpl implements PermissionService {
 
     @Override
     @Transactional
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public Permission updatePermission(String permissionName, UpdatePermissionReq req) {
+    public Permission updatePermission(String permissionName, UpdatePermissionReq req, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_PERMISSION_MANAGE), true);
+
         Permission permission = permissionRepo.findById(permissionName)
                 .orElseThrow(() -> new AppException(ErrorCode.PERMISSION_NOT_EXISTED));
 
-        RoleScopeType scopeType = RoleScopeType.fromString(req.scopeType())
-                .orElseThrow(() -> new AppException(ErrorCode.ROLE_PERMISSION_SCOPE_MISMATCH));
+        Integer scopeType = req.scopeType();
+        if (TypeConstants.RoleScopeType.nameOf(scopeType) == null) {
+            throw new AppException(ErrorCode.ROLE_PERMISSION_SCOPE_MISMATCH);
+        }
 
         permission.setScopeType(scopeType);
         if (req.description() != null) permission.setDescription(req.description());
@@ -73,12 +83,13 @@ public class PermissionServiceImpl implements PermissionService {
 
     @Override
     @Transactional
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
-    public void deletePermission(String permissionName) {
+    public void deletePermission(String permissionName, List<RoleDTO> roles) {
+        ValidateUtils.checkUserRoleUnauthorized(roles, List.of(PermissionConstants.SYS_PERMISSION_MANAGE), true);
+
         Permission permission = permissionRepo.findById(permissionName)
                 .orElseThrow(() -> new AppException(ErrorCode.PERMISSION_NOT_EXISTED));
 
-        boolean isUse = rolePermissionRepo.existsByPermission_Name(permissionName);
+        boolean isUse = rolePermissionRepo.existsByPermissionName(permissionName);
         if (isUse)
             throw new AppException(ErrorCode.PERMISSION_IS_ALREADY_USED);
 
@@ -94,24 +105,18 @@ public class PermissionServiceImpl implements PermissionService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<PermissionRes> getAllPaged(String keyword, String scopeType, Pageable pageable) {
-        RoleScopeType scope = (scopeType != null && !scopeType.isBlank())
-                ? RoleScopeType.fromString(scopeType).orElse(null)
-                : null;
-        return pageMapper.toPageResponse(
-                permissionRepo.searchByNameAndScope(keyword, scope, pageable),
-                permissionMapper::toResponse
+    public PageResponse<PermissionRes> getAllPaged(String keyword, Integer scopeType, Pageable pageable) {
+                return pageMapper.toPageResponse(
+                permissionRepo.searchByNameAndScope(keyword, scopeType, pageable),
+                roleViewAssembler::toRes
         );
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<PermissionRes> getAllByScopeType(String scopeType) {
-        RoleScopeType scope = (scopeType != null && !scopeType.isBlank())
-                ? RoleScopeType.fromString(scopeType).orElse(null)
-                : null;
-        return permissionRepo.findAllByScope(scope).stream()
-                .map(permissionMapper::toResponse)
+    public List<PermissionRes> getAllByScopeType(Integer scopeType) {
+                return permissionRepo.findAllByScope(scopeType).stream()
+                .map(roleViewAssembler::toRes)
                 .toList();
     }
 

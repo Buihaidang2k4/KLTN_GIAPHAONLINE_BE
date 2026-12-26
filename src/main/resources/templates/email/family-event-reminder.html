@@ -1,16 +1,17 @@
 <div th:fragment="main-content" style="text-align: center; padding: 10px 0;">
     <h2 style="color: #2c3e50; font-size: 24px; margin-bottom: 10px;">
-        <span th:if="${isToday}">📅 Sự kiện diễn ra hôm nay!</span>
-        <span th:unless="${isToday}">🔔 Nhắc nhở sự kiện sắp tới</span>
+        <span th:if="${isToday}" th:text="#{email.reminder.headingToday}"></span>
+        <span th:unless="${isToday}" th:text="#{email.reminder.headingUpcoming}"></span>
     </h2>
 
     <p style="color: #555555; font-size: 16px; line-height: 1.6; margin-bottom: 10px;">
-        Xin chào <strong th:text="${recipientName}"></strong>,
+        <span th:text="#{email.greeting}"></span> <strong th:text="${recipientName}"></strong>,
     </p>
 
     <p style="color: #555555; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-        <span th:if="${isToday}">Hôm nay gia đình <strong th:text="${familyName}"></strong> có sự kiện:</span>
-        <span th:unless="${isToday}">Gia đình <strong th:text="${familyName}"></strong> có sự kiện sắp diễn ra:</span>
+        <span th:if="${isToday}" th:text="#{email.reminder.introToday}"></span>
+        <span th:unless="${isToday}" th:text="#{email.reminder.introUpcoming}"></span>
+        <strong th:text="${familyName}"></strong>
     </p>
 
     <div style="background-color: #f4f7fb; border-left: 4px solid #4A6FA5; border-radius: 6px;

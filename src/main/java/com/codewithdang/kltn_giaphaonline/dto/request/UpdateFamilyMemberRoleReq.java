@@ -5,6 +5,6 @@ import lombok.Data;
 
 @Data
 public class UpdateFamilyMemberRoleReq {
-    @NotBlank(message = "Role không được để trống")
+    @NotBlank(message = "{validation.role.required}")
     private String roleName;
 }

@@ -1,5 +1,7 @@
 package com.codewithdang.kltn_giaphaonline.config.rabbitmq;
 
+import org.springframework.amqp.rabbit.retry.ImmediateRequeueMessageRecoverer;
+import org.springframework.amqp.rabbit.retry.RejectAndDontRequeueRecoverer;
 import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.config.RetryInterceptorBuilder;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
@@ -74,7 +76,24 @@ public class RabbitMQConfig {
     public RabbitTemplate rabbitTemplate(ConnectionFactory connectionFactory) {
         RabbitTemplate template = new RabbitTemplate(connectionFactory);
         template.setMessageConverter(jacksonConverter());
+        // Message không vào được hàng đợi nào thì bị trả lại, để outbox không đánh dấu nhầm là đã gửi.
+        template.setMandatory(true);
         return template;
+    }
+
+    /** Dead letter queue không có DLX: xử lý lỗi thì phải trả message lại, không được vứt. */
+    @Bean
+    public SimpleRabbitListenerContainerFactory deadLetterListenerContainerFactory(ConnectionFactory connectionFactory) {
+        SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
+        factory.setConnectionFactory(connectionFactory);
+        factory.setAdviceChain(RetryInterceptorBuilder.stateless()
+                .maxAttempts(3)
+                .backOffOptions(2000, 2.0, 10000)
+                .recoverer(new ImmediateRequeueMessageRecoverer())
+                .build()
+        );
+        factory.setPrefetchCount(1);
+        return factory;
     }
 
     @Bean
@@ -86,6 +105,8 @@ public class RabbitMQConfig {
         factory.setAdviceChain(RetryInterceptorBuilder.stateless()
                 .maxAttempts(5)
                 .backOffOptions(1000, 2.0, 10000)
+                // Hết lượt thử thì từ chối message để nó đi vào dead letter queue
+                .recoverer(new RejectAndDontRequeueRecoverer())
                 .build()
         );
 
